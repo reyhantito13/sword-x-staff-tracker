@@ -283,6 +283,7 @@ function msgFor(d) {
     addTodo: TX("To-do ditambahkan"),
     addTodoQ: TX("To-do ditambahkan"),
     saveTodo: TX("To-do diperbarui"),
+    clearCurrency: TX("Currency region dihapus"),
     impIdeal: TX("Tips diimpor"),
     impPlan: TX("Impor jadwal selesai"),
     imp: TX("Data dipulihkan"),
@@ -1861,6 +1862,7 @@ function catHint(c) {
 /* ===== Backup: editable tables + save/load dialogs ===== */
 var BKACC = "acc",
   DLG = null,
+  CONFIRM_ACTION = null,
   LD = { txt: "", stage: 1, err: "", sum: null, ct: null },
   TBSC = null;
 function byDay(a, b) {
@@ -2930,6 +2932,18 @@ function lst(a) {
 }
 function dlgHtml() {
   if (!DLG) return "";
+  if (DLG.kind === "confirm")
+    return (
+      '<div class="dlgc"><h2>' +
+      TX("Konfirmasi tindakan") +
+      '</h2><p class="mu">' +
+      esc(DLG.message) +
+      '</p><div class="form"><button class="btn" data-a="confirmAction">' +
+      TX("Ya, lanjutkan") +
+      '</button><button class="btn o" data-a="cancelConfirm">' +
+      TX("Batal") +
+      "</button></div></div>"
+    );
   if (DLG.kind === "save") {
     var full = DLG.scope === "full";
     return (
@@ -4369,12 +4383,67 @@ function val(id) {
   var e = document.getElementById(id);
   return e ? e.value.trim() : "";
 }
+function confirmMessage(d) {
+  if (d.delplan) return TX("Yakin ingin menghapus jadwal ini?");
+  if (d.deljob) return TX("Yakin ingin menghapus job change ini?");
+  if (d.deltodo) return TX("Yakin ingin menghapus to-do ini?");
+  if (d.a === "delCode") return TX("Yakin ingin menghapus gift code ini?");
+  if (d.a === "tbdel") return TX("Yakin ingin menghapus baris data ini?");
+  if (d.a === "clearDone") return TX("Yakin ingin menghapus semua to-do selesai untuk akun ini?");
+  if (d.a === "checkZones") return TX("Yakin ingin menandai semua area yang tampil sebagai sudah dibuka?");
+  if (d.a === "uncheckZones") return TX("Yakin ingin membatalkan checklist area yang tampil?");
+  if (d.a === "clearCurrency")
+    return TX("Yakin ingin menghapus nilai currency untuk region ini?") + " " + d.cv;
+  if (d.a === "impPlan") return TX("Impor dapat menambah atau memperbarui jadwal dan job change yang ada. Lanjutkan?");
+  if (d.a === "impIdeal") return TX("Impor dapat mengganti tips yang sudah ada pada Day yang sama. Lanjutkan?");
+  if (d.a === "imp") return TX("Muat backup ini akan mengganti data tracker. Pastikan backup Anda benar sebelum melanjutkan.");
+  if (d.a === "impc") return TX("Muat backup ini akan mengganti data pada kategori yang dipilih. Lanjutkan?");
+  if (d.a === "saveAcc") {
+    var account = S.accounts.filter(function (a) {
+        return a.id === d.id;
+      })[0],
+      date = val("s_" + d.id + "_created");
+    if (account && validDate(date) && date !== account.created && Object.keys(S.log[account.id] || {}).length)
+      return TX("Perubahan Day 1 akan menggeser catatan harian akun ini. Lanjutkan?");
+  }
+  if (d.a === "saveQuick") {
+    var removesCurrency = [].some.call(
+      document.querySelectorAll('input[data-cvi][data-ac="' + d.id + '"]'),
+      function (input) {
+        return !input.value.trim() && (S.cval || {})[d.id] && S.cval[d.id][input.dataset.cvi] != null;
+      },
+    );
+    if (removesCurrency) return TX("Simpan akan menghapus nilai currency region yang dikosongkan. Lanjutkan?");
+  }
+  return "";
+}
 document.addEventListener("click", function (ev) {
   var t = ev.target.closest(
     "[data-cal],[data-tog],[data-ptog],[data-tab],[data-acc],[data-a],[data-delplan],[data-deljob],[data-deltodo]",
   );
   if (!t) return;
   var d = t.dataset;
+  if (d.a === "cancelConfirm") {
+    var cancelledAction = CONFIRM_ACTION;
+    CONFIRM_ACTION = null;
+    dlgClose();
+    if (cancelledAction && cancelledAction.a === "clearCurrency") render();
+    return;
+  }
+  if (d.a === "confirmAction") {
+    if (!CONFIRM_ACTION) return;
+    d = CONFIRM_ACTION;
+    CONFIRM_ACTION = null;
+    dlgClose();
+  } else {
+    var message = confirmMessage(d);
+    if (message) {
+      CONFIRM_ACTION = Object.assign({}, d);
+      DLG = { kind: "confirm", message: message };
+      dlgOpen();
+      return;
+    }
+  }
   PEND = msgFor(d);
   PENDT = Date.now();
   if (d.a !== "undo")
@@ -4386,6 +4455,11 @@ document.addEventListener("click", function (ev) {
       d.a === "clearDone" ||
       d.a === "checkZones" ||
       d.a === "uncheckZones" ||
+      d.a === "clearCurrency" ||
+      d.a === "impPlan" ||
+      d.a === "impIdeal" ||
+      (d.a === "saveAcc" && confirmMessage(d)) ||
+      (d.a === "saveQuick" && confirmMessage(d)) ||
       (d.a === "delAcc" && DELC === d.id)
         ? JSON.stringify(S)
         : null;
@@ -4466,6 +4540,11 @@ document.addEventListener("click", function (ev) {
     if (!changed) {
       PEND = null;
       UNSNAP = null;
+    }
+  } else if (d.a === "clearCurrency") {
+    if (S.cval && S.cval[d.id]) {
+      delete S.cval[d.id][d.cv];
+      if (!Object.keys(S.cval[d.id]).length) delete S.cval[d.id];
     }
   } else if (d.a === "pf") {
     PF = d.k;
@@ -5083,6 +5162,12 @@ document.addEventListener("change", function (ev) {
     if (typeof cvv === "number" && isNaN(cvv)) {
       toast(TX("Isi angka yang valid, misalnya 1.2K."), 1);
       render();
+      return;
+    }
+    if (cvv == null && (S.cval || {})[S.sel] && S.cval[S.sel][d.cv] != null) {
+      CONFIRM_ACTION = { a: "clearCurrency", id: S.sel, cv: d.cv };
+      DLG = { kind: "confirm", message: confirmMessage(CONFIRM_ACTION) };
+      dlgOpen();
       return;
     }
     S.cval = S.cval || {};

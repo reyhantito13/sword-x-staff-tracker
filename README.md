@@ -11,6 +11,7 @@ A simple static website to track your day-by-day **Sword x Staff** account progr
 - Calendar and schedule list (regions, dungeons, events, seasons, job changes), editable and importable from text.
 - Region currency tracking, per-account opened-area checklists, and a copy-friendly gift code list.
 - Full backup and per-category backup: export/import JSON, download files, and copy as text or TSV.
+- Confirmation prompts for destructive actions and imports, with undo where available.
 - Indonesian and English UI, light and dark theme, and an onboarding guide.
 - Works offline after the first load. It can be installed as a PWA in supporting browsers.
 

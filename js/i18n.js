@@ -397,6 +397,32 @@ var EN = {
     "List of active and expired codes. Copy one code with ⧉, or copy all active codes at once.",
   "Salin semua kode aktif": "Copy all active codes",
   "Kode aktif disalin": "Active codes copied",
+  "Konfirmasi tindakan": "Confirm action",
+  "Ya, lanjutkan": "Yes, continue",
+  "Yakin ingin menghapus jadwal ini?": "Are you sure you want to delete this schedule?",
+  "Yakin ingin menghapus job change ini?": "Are you sure you want to delete this job change?",
+  "Yakin ingin menghapus to-do ini?": "Are you sure you want to delete this to-do?",
+  "Yakin ingin menghapus gift code ini?": "Are you sure you want to delete this gift code?",
+  "Yakin ingin menghapus baris data ini?": "Are you sure you want to delete this data row?",
+  "Yakin ingin menghapus nilai currency untuk region ini?": "Are you sure you want to delete this region's currency value?",
+  "Currency region dihapus": "Regional currency deleted",
+  "Yakin ingin menghapus semua to-do selesai untuk akun ini?":
+    "Are you sure you want to delete all completed to-dos for this account?",
+  "Yakin ingin menandai semua area yang tampil sebagai sudah dibuka?":
+    "Are you sure you want to mark all shown areas as opened?",
+  "Yakin ingin membatalkan checklist area yang tampil?": "Are you sure you want to uncheck all shown areas?",
+  "Impor dapat menambah atau memperbarui jadwal dan job change yang ada. Lanjutkan?":
+    "Import may add or update existing schedules and job changes. Continue?",
+  "Impor dapat mengganti tips yang sudah ada pada Day yang sama. Lanjutkan?":
+    "Import may replace existing tips on the same Day. Continue?",
+  "Muat backup ini akan mengganti data tracker. Pastikan backup Anda benar sebelum melanjutkan.":
+    "Loading this backup will replace tracker data. Make sure it is the right backup before continuing.",
+  "Muat backup ini akan mengganti data pada kategori yang dipilih. Lanjutkan?":
+    "Loading this backup will replace data in the selected category. Continue?",
+  "Perubahan Day 1 akan menggeser catatan harian akun ini. Lanjutkan?":
+    "Changing Day 1 will shift this account's daily records. Continue?",
+  "Simpan akan menghapus nilai currency region yang dikosongkan. Lanjutkan?":
+    "Saving will remove regional currency values that were cleared. Continue?",
   "Area Dibuka": "Opened Areas",
   "Centang area yang sudah berhasil dibuka. Progres tersimpan per akun di browser ini.":
     "Check areas you have opened. Progress is saved per account in this browser.",
