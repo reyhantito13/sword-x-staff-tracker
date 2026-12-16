@@ -223,8 +223,8 @@ var EN = {
   "Pilih path dulu": "Select a path first",
   "Belum ada server yang dibuka.": "No server has opened yet.",
   "Perbandingan semua akun": "All accounts comparison",
-  "Satu baris per hari server (Day), hari terbaru di atas. Tanda - berarti belum ada catatan, termasuk hari sebelum akun mulai dicatat. Sel yang diberi latar adalah hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.":
-    "One row per server day (Day), newest day on top. A - means no record yet, including days before the account started being tracked. The highlighted cell is today for that account. ▲ and ▼ show the change from the previous record.",
+  "Satu baris per hari server (Day), dimulai dari Day 1. Tanda - berarti belum ada catatan, termasuk hari sebelum akun mulai dicatat. Sel yang diberi latar adalah hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.":
+    "One row per server day (Day), starting with Day 1. A - means no record yet, including days before the account started being tracked. The highlighted cell is today for that account. ▲ and ▼ show the change from the previous record.",
   kurang: "short by",
   Tampilan: "Display",
   "Tampilkan strategi stamina GTH di kartu hari": "Show the GTH stamina strategy on day cards",

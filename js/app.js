@@ -1325,7 +1325,7 @@ function vTbl() {
     TX("Perbandingan semua akun") +
     '</h2><p class="mu">' +
     TX(
-      "Satu baris per hari server (Day), hari terbaru di atas. Tanda - berarti belum ada catatan, termasuk hari sebelum akun mulai dicatat. Sel yang diberi latar adalah hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.",
+      "Satu baris per hari server (Day), dimulai dari Day 1. Tanda - berarti belum ada catatan, termasuk hari sebelum akun mulai dicatat. Sel yang diberi latar adalah hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.",
     ) +
     '</p><div style="overflow-x:auto"><table class="tb"><thead><tr><th rowspan="2">Day</th>' +
     S.accounts
@@ -1340,7 +1340,7 @@ function vTbl() {
       })
       .join("") +
     "</tr></thead><tbody>";
-  for (var d = max; d >= 1; d--) {
+  for (var d = 1; d <= max; d++) {
     h += '<tr><td class="dy">' + d + "</td>";
     S.accounts.forEach(function (a) {
       var l = L(a.id, d),
