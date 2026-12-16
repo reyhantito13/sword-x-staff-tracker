@@ -64,6 +64,8 @@ A full backup is a JSON object. Main keys:
 
 UI state (active tab, selected account, etc.) is not included in backups. Per-category backups add a `_cat` field and contain only that category.
 
+The **Per akun** backup category contains exactly one account and its daily progress, regional currency, opened-area checklist, and to-dos. Restoring it adds or replaces only that account; schedules, Gift Codes, and other accounts are left unchanged.
+
 ## License
 
 MIT. See `LICENSE`.

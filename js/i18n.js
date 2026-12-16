@@ -92,6 +92,12 @@ var EN = {
     "Includes: only the schedule items in this category. Other schedule categories stay unchanged.",
   "Backup keseluruhan": "Full backup",
   "Backup per kategori": "Backup by category",
+  "Backup per akun": "Per-account backup",
+  "Pilih akun": "Select account",
+  "Berisi hanya data akun yang dipilih: profil, progres harian, currency region, checklist area dibuka, dan to-do. Akun lain, jadwal, dan Gift Code tidak disertakan.":
+    "Contains only the selected account's profile, daily progress, regional currency, opened-area checklist, and to-dos. Other accounts, schedules, and Gift Codes are not included.",
+  "Berisi: semua akun, progres harian, currency region, checklist area dibuka, dan to-do.":
+    "Includes: all accounts, daily progress, regional currency, opened-area checklists, and to-dos.",
   "Backup atau pulihkan satu kategori saja. Memuat akan mengganti data kategori itu saja, data lain tidak berubah.":
     "Back up or restore just one category. Loading replaces only that category; all other data stays unchanged.",
   Kategori: "Category",
@@ -103,6 +109,7 @@ var EN = {
   "Berisi: daftar gift code dan status redeem tiap akun.": "Includes: gift code list and each account's redeem status.",
   "Muat kategori": "Load category",
   "Kategori dipulihkan:": "Category restored:",
+  "Area dibuka": "Opened areas",
   "Akan datang": "Upcoming",
   Urungkan: "Undo",
   "Data harian tersimpan": "Daily data saved",

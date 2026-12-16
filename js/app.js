@@ -1556,6 +1556,7 @@ function ready2(a, td) {
   return out ? '<div style="margin-top:6px">' + out + "</div>" : "";
 }
 var BKCAT = "schedule",
+  BKACCOUNT = null,
   CATN = {
     schedule: "Jadwal (semua)",
     sch_region: "Region",
@@ -1570,6 +1571,7 @@ var BKCAT = "schedule",
     sch_job: "Job change",
     sch_tips: "Tips harian",
     accounts: "Informasi akun",
+    account: "Backup per akun",
     codes: "Gift Code",
   };
 var PSUBS = ["region", "dungeon", "gt", "mini", "smap", "relic", "myth", "other", "season"];
@@ -1581,6 +1583,7 @@ function catCount(k) {
   if (k === "sch_job") return S.jobs.length;
   if (k === "sch_tips") return Object.keys(S.tips || {}).length;
   if (k === "accounts") return S.accounts.length;
+  if (k === "account") return S.accounts.length;
   if (k === "codes") return (S.codes || []).length;
   var sb = k.slice(4);
   return S.plan.filter(function (p) {
@@ -1622,10 +1625,41 @@ function catOptions() {
     sub.map(catOpt).join("") +
     "</optgroup>" +
     catOpt("accounts") +
+    catOpt("account") +
     catOpt("codes")
   );
 }
+function bkAccount() {
+  return (
+    S.accounts.filter(function (a) {
+      return a.id === BKACCOUNT;
+    })[0] ||
+    S.accounts.filter(function (a) {
+      return a.id === S.sel;
+    })[0] ||
+    S.accounts[0]
+  );
+}
 function catData(c) {
+  if (c === "account") {
+    var a = bkAccount(),
+      logs = {},
+      currencies = {},
+      opened = {};
+    logs[a.id] = (S.log || {})[a.id] || {};
+    currencies[a.id] = (S.cval || {})[a.id] || {};
+    opened[a.id] = (S.zoneOpened || {})[a.id] || {};
+    return {
+      _cat: "account",
+      accounts: [a],
+      log: logs,
+      cval: currencies,
+      todo: (S.todo || []).filter(function (x) {
+        return x.acc === a.id;
+      }),
+      zoneOpened: opened,
+    };
+  }
   if (c === "accounts")
     return {
       _cat: "accounts",
@@ -1692,6 +1726,31 @@ function applyCat(o) {
     S.seedR = 1;
     S.seedE = 1;
     return "sch_" + sb;
+  } else if (c === "account") {
+    if (!Array.isArray(o.accounts) || o.accounts.length !== 1 || !o.accounts[0] || !o.accounts[0].id) throw 0;
+    var one = o.accounts[0],
+      index = S.accounts.findIndex(function (a) {
+        return a.id === one.id;
+      });
+    if (index < 0) S.accounts.push(one);
+    else S.accounts[index] = one;
+    S.log = S.log || {};
+    S.cval = S.cval || {};
+    S.zoneOpened = S.zoneOpened || {};
+    S.log[one.id] = (o.log || {})[one.id] || {};
+    if ((o.cval || {})[one.id]) S.cval[one.id] = o.cval[one.id];
+    else delete S.cval[one.id];
+    if ((o.zoneOpened || {})[one.id]) S.zoneOpened[one.id] = o.zoneOpened[one.id];
+    else delete S.zoneOpened[one.id];
+    S.todo = (S.todo || []).filter(function (t) {
+      return t.acc !== one.id;
+    });
+    S.todo = S.todo.concat(
+      (o.todo || []).filter(function (t) {
+        return t && t.acc === one.id;
+      }),
+    );
+    S.sel = one.id;
   } else if (c === "accounts") {
     if (!Array.isArray(o.accounts) || !o.accounts.length) throw 0;
     S.accounts = o.accounts;
@@ -1743,16 +1802,16 @@ function sanitizeImport(o) {
       Object.keys(o[k]).forEach(function (a) {
         nk[remap(a)] = o[k][a];
       });
-      if (o.zoneOpened && typeof o.zoneOpened === "object") {
-        var nz = {};
-        Object.keys(o.zoneOpened).forEach(function (a) {
-          nz[remap(a)] = o.zoneOpened[a];
-        });
-        o.zoneOpened = nz;
-      }
       o[k] = nk;
     }
   });
+  if (o.zoneOpened && typeof o.zoneOpened === "object") {
+    var nz = {};
+    Object.keys(o.zoneOpened).forEach(function (a) {
+      nz[remap(a)] = o.zoneOpened[a];
+    });
+    o.zoneOpened = nz;
+  }
   (o.todo || []).forEach(function (t) {
     if (t && t.acc) t.acc = remap(t.acc);
   });
@@ -1782,8 +1841,12 @@ function catMsg(ct) {
     : null;
 }
 function catHint(c) {
-  return c === "accounts"
-    ? TX("Berisi: daftar akun, progres harian, currency region, dan to-do.")
+  return c === "account"
+    ? TX(
+        "Berisi hanya data akun yang dipilih: profil, progres harian, currency region, checklist area dibuka, dan to-do. Akun lain, jadwal, dan Gift Code tidak disertakan.",
+      )
+    : c === "accounts"
+      ? TX("Berisi: semua akun, progres harian, currency region, checklist area dibuka, dan to-do.")
     : c === "codes"
       ? TX("Berisi: daftar gift code dan status redeem tiap akun.")
       : c === "sch_job"
@@ -2367,6 +2430,13 @@ function sumRows(full) {
     });
     r.push([TX("Progres harian"), p]);
     r.push(["Currency region", c]);
+    var z = 0;
+    Object.keys(S.zoneOpened || {}).forEach(function (a) {
+      z += Object.keys(S.zoneOpened[a] || {}).filter(function (id) {
+        return !!S.zoneOpened[a][id];
+      }).length;
+    });
+    r.push([TX("Area dibuka"), z]);
     r.push([TX("To-do"), (S.todo || []).length]);
     r.push([TX("Gift Code"), (S.codes || []).length]);
   } else
@@ -2378,6 +2448,20 @@ function sumRows(full) {
         r.push([TX(CATN[k]), catCount(k)]);
       });
   return r;
+}
+function accountBackupRows(id) {
+  var zones = (S.zoneOpened || {})[id] || {};
+  return [
+    [TX("Akun"), 1],
+    [TX("Progres harian"), Object.keys((S.log || {})[id] || {}).length],
+    ["Currency region", Object.keys((S.cval || {})[id] || {}).length],
+    [TX("Area dibuka"), Object.keys(zones).filter(function (zoneId) {
+      return !!zones[zoneId];
+    }).length],
+    [TX("To-do"), (S.todo || []).filter(function (t) {
+      return t.acc === id;
+    }).length],
+  ];
 }
 function sumTable(rows) {
   return (
@@ -2438,7 +2522,30 @@ function bkRemindHtml() {
 function vSet2() {
   var full = sumTable(sumRows(true)),
     sp = tbSpec(),
-    acs = "";
+    acs = "",
+    selectedAccount = null;
+  if (BKCAT === "account") {
+    selectedAccount = bkAccount();
+    BKACCOUNT = selectedAccount.id;
+    acs =
+      '<label class="fl"><span>' +
+      TX("Pilih akun") +
+      '</span><select id="bkAccount">' +
+      S.accounts
+        .map(function (a) {
+          return (
+            '<option value="' +
+            esc(a.id) +
+            '"' +
+            (a.id === selectedAccount.id ? " selected" : "") +
+            ">" +
+            esc(a.name) +
+            "</option>"
+          );
+        })
+        .join("") +
+      "</select></label>";
+  }
   if (BKCAT === "accounts")
     acs =
       '<div class="tabs">' +
@@ -2513,10 +2620,12 @@ function vSet2() {
         TX("Tabel di bawah bisa diedit langsung. Perubahan tersimpan otomatis dan bisa diurungkan.") +
         "</p>" +
         tbHtml(sp)
-      : '<p class="mu" style="margin:4px 0">' +
-        TX("Pilih sub-kategori jadwal untuk mengedit tabelnya.") +
-        "</p>" +
-        sumTable(sumRows(false))) +
+      : BKCAT === "account"
+        ? sumTable(accountBackupRows(selectedAccount.id))
+        : '<p class="mu" style="margin:4px 0">' +
+          TX("Pilih sub-kategori jadwal untuk mengedit tabelnya.") +
+          "</p>" +
+          sumTable(sumRows(false))) +
     '<div class="form"><button class="btn" data-a="opensave" data-k="cat">' +
     TX("Simpan data sebagai teks") +
     '</button><button class="btn o" data-a="openload">' +
@@ -2541,7 +2650,12 @@ function savePayload() {
   return DLG && DLG.scope === "full" ? backupObj() : catData(BKCAT);
 }
 function saveName(ext) {
-  return "sxs-" + (DLG && DLG.scope === "full" ? "full" : BKCAT.replace("_", "-")) + "-" + gd() + ext;
+  var name = DLG && DLG.scope === "full" ? "full" : BKCAT.replace("_", "-");
+  if (BKCAT === "account" && !(DLG && DLG.scope === "full")) {
+    var accountName = bkAccount().name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (accountName) name += "-" + accountName;
+  }
+  return "sxs-" + name + "-" + gd() + ext;
 }
 function tsvText() {
   var cell = function (v) {
@@ -2549,7 +2663,12 @@ function tsvText() {
     },
     sp = DLG && DLG.scope === "full" ? null : tbSpec();
   if (!sp) {
-    var r = sumRows(DLG && DLG.scope === "full");
+    var r =
+      DLG && DLG.scope === "full"
+        ? sumRows(true)
+        : BKCAT === "account"
+          ? accountBackupRows(bkAccount().id)
+          : sumRows(false);
     return (
       [TX("Data"), TX("Jumlah")].join("\t") +
       "\n" +
@@ -2707,6 +2826,22 @@ function dsets(X) {
     },
     function (x) {
       return nm(x.a) + " " + x.g;
+    },
+  );
+  var zones = [];
+  Object.keys(X.zoneOpened || {}).forEach(function (a) {
+    Object.keys(X.zoneOpened[a] || {}).forEach(function (z) {
+      if (X.zoneOpened[a][z]) zones.push({ a: a, z: z });
+    });
+  });
+  add(
+    "Area dibuka",
+    zones,
+    function (x) {
+      return x.a + "|" + x.z;
+    },
+    function (x) {
+      return nm(x.a) + " " + x.z;
     },
   );
   add(
@@ -4904,6 +5039,10 @@ document.addEventListener("change", function (ev) {
   }
   if (t.id === "bkc") {
     BKCAT = t.value;
+    render();
+    return;
+  } else if (t.id === "bkAccount") {
+    BKACCOUNT = t.value;
     render();
     return;
   }
