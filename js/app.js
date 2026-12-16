@@ -249,6 +249,8 @@ function msgFor(d) {
     impPlan: TX("Impor jadwal selesai"),
     imp: TX("Data dipulihkan"),
     clearDone: TX("To-do selesai dihapus"),
+    checkZones: TX("Area yang tampil ditandai dibuka"),
+    uncheckZones: TX("Area yang tampil ditandai belum dibuka"),
   };
   if (d.delplan) return TX("Jadwal dihapus");
   if (d.deljob) return TX("Job change dihapus");
@@ -1313,55 +1315,169 @@ function jobTarget(a, j) {
   var nm = m && c ? [c.c].concat(c.t)[+m[1] - 1] : null;
   return nm || "";
 }
+var TBLORDER = "asc",
+  TBLMETRIC = "all",
+  TBLACCOUNTS = null;
+function tblMetrics() {
+  return TBLMETRIC === "all"
+    ? [
+        ["cp", "CP"],
+        ["lv", "Lv"],
+        ["dw", "DW"],
+      ]
+    : [[TBLMETRIC, { cp: "CP", lv: "Lv", dw: "DW" }[TBLMETRIC]]];
+}
+function tblLatestDay(a, currentDay) {
+  var logs = S.log[a.id] || {};
+  return (
+    Object.keys(logs)
+      .map(Number)
+      .filter(function (d) {
+        var l = logs[d];
+        return d >= 1 && d <= currentDay && l && (l.cp != null || l.lv != null || l.dw != null);
+      })
+      .sort(function (x, y) {
+        return y - x;
+      })[0] || 0
+  );
+}
 function vTbl() {
   var today = gd(),
+    selected = TBLACCOUNTS === null
+      ? S.accounts.slice()
+      : S.accounts.filter(function (a) {
+          return TBLACCOUNTS.indexOf(a.id) >= 0;
+        }),
+    metrics = tblMetrics(),
     max = 0;
-  S.accounts.forEach(function (a) {
+  selected.forEach(function (a) {
     max = Math.max(max, diff(a.created, today) + 1);
   });
-  if (max < 1) return '<div class="empty">' + TX("Belum ada server yang dibuka.") + "</div>";
   var h =
     "<h2>" +
     TX("Perbandingan semua akun") +
     '</h2><p class="mu">' +
     TX(
-      "Satu baris per hari server (Day), dimulai dari Day 1. Tanda - berarti belum ada catatan, termasuk hari sebelum akun mulai dicatat. Sel yang diberi latar adalah hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.",
+      "Satu baris per hari server (Day). Tanda — berarti tracking belum dimulai atau hari belum terjadi; tanda - berarti belum ada catatan. Sel berlatar menandai hari ini untuk akun itu. Tanda \u25b2 dan \u25bc menunjukkan perubahan dari catatan sebelumnya.",
     ) +
-    '</p><div style="overflow-x:auto"><table class="tb"><thead><tr><th rowspan="2">Day</th>' +
+    '</p><div class="compare-controls"><div class="compare-control"><span class="compare-control-title">' +
+    TX("Akun ditampilkan") +
+    '</span><span class="compare-account-options"><label class="compare-chip"><input type="checkbox" id="tableAllAccounts"' +
+    (TBLACCOUNTS === null ? " checked" : "") +
+    "> " +
+    TX("Semua akun") +
+    "</label>" +
     S.accounts
       .map(function (a) {
-        return '<th colspan="3">' + esc(a.name) + "</th>";
+        return (
+          '<label class="compare-chip"><input type="checkbox" data-table-account="' +
+          esc(a.id) +
+          '"' +
+          (selected.some(function (x) {
+            return x.id === a.id;
+          })
+            ? " checked"
+            : "") +
+          "> " +
+          esc(a.name) +
+          "</label>"
+        );
       })
       .join("") +
-    "</tr><tr>" +
-    S.accounts
-      .map(function () {
-        return "<th>CP</th><th>Lv</th><th>DW</th>";
-      })
-      .join("") +
-    "</tr></thead><tbody>";
-  for (var d = 1; d <= max; d++) {
-    h += '<tr><td class="dy">' + d + "</td>";
-    S.accounts.forEach(function (a) {
-      var l = L(a.id, d),
-        at = diff(a.created, today) + 1,
-        cl = d === at ? ' class="tt"' : "";
+    '</span></div><label class="compare-control">' +
+    TX("Tampilkan") +
+    '<select id="tableMetric"><option value="all"' +
+    (TBLMETRIC === "all" ? " selected" : "") +
+    ">" +
+    TX("Semua metrik") +
+    '</option><option value="cp"' +
+    (TBLMETRIC === "cp" ? " selected" : "") +
+    '>CP</option><option value="lv"' +
+    (TBLMETRIC === "lv" ? " selected" : "") +
+    '>Lv</option><option value="dw"' +
+    (TBLMETRIC === "dw" ? " selected" : "") +
+    '>DW</option></select></label><label class="compare-control">' +
+    TX("Urutan hari") +
+    '<select id="tableOrder"><option value="asc"' +
+    (TBLORDER === "asc" ? " selected" : "") +
+    ">" +
+    TX("Day 1 di atas") +
+    '</option><option value="desc"' +
+    (TBLORDER === "desc" ? " selected" : "") +
+    ">" +
+    TX("Terbaru di atas") +
+    "</option></select></label></div>";
+  if (!selected.length) return h + '<div class="empty">' + TX("Pilih setidaknya satu akun.") + "</div>";
+  if (max < 1) return h + '<div class="empty">' + TX("Belum ada server yang dibuka.") + "</div>";
+  h += '<h3 class="compare-summary-title">' + TX("Ringkasan terbaru") + "</h3><div class=\"compare-summary\">";
+  selected.forEach(function (a) {
+    var currentDay = diff(a.created, today) + 1,
+      latestDay = tblLatestDay(a, currentDay);
+    h +=
+      '<section class="compare-card"><div class="compare-card-head"><b>' +
+      esc(a.name) +
+      '</b><span class="mu">' +
+      (latestDay ? TX("Catatan terakhir") + " · Day " + latestDay : TX("Belum ada catatan")) +
+      '</span></div><div class="compare-card-metrics">';
+    [
+      ["cp", "CP"],
+      ["lv", "Lv"],
+      ["dw", "DW"],
+    ].forEach(function (m) {
+      var value = latestDay ? eff(a.id, latestDay, m[0]) : null;
       h +=
-        "<td" +
-        cl +
-        ">" +
-        (l.cp != null ? fmt(l.cp) : "-") +
-        dayGain(a.id, d, "cp") +
-        "</td><td" +
-        cl +
-        ">" +
-        (l.lv != null ? l.lv : "-") +
-        dayGain(a.id, d, "lv") +
-        "</td><td" +
-        cl +
-        ">" +
-        (l.dw != null ? fmt(l.dw) : "-") +
-        "</td>";
+        '<div><span class="mu">' +
+        m[1] +
+        '</span><b>' +
+        (value == null ? "-" : m[0] === "cp" || m[0] === "dw" ? fmt(value) : esc(value)) +
+        (latestDay && value != null ? dayGain(a.id, latestDay, m[0]) : "") +
+        "</b></div>";
+    });
+    h += '</div></section>';
+  });
+  h += '</div><div class="compare-table-wrap"><table class="tb compare-table"><thead><tr><th rowspan="2" class="compare-day-head">Day</th>';
+  selected.forEach(function (a) {
+    h += '<th colspan="' + metrics.length + '">' + esc(a.name) + "</th>";
+  });
+  h += "</tr><tr>";
+  selected.forEach(function () {
+    metrics.forEach(function (m) {
+      h += "<th>" + m[1] + "</th>";
+    });
+  });
+  h += "</tr></thead><tbody>";
+  for (var row = 0; row < max; row++) {
+    var d = TBLORDER === "asc" ? row + 1 : max - row;
+    h += '<tr><td class="dy">' + d + "</td>";
+    selected.forEach(function (a) {
+      var l = L(a.id, d),
+        todayDay = diff(a.created, today) + 1,
+        startDay = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
+        isToday = d === todayDay,
+        noRecordLabel =
+          todayDay < 1
+            ? TX("Server belum dibuka")
+            : d > todayDay
+              ? TX("Hari belum terjadi")
+              : d < startDay
+                ? TX("Belum mulai dicatat")
+                : TX("Belum ada catatan");
+      metrics.forEach(function (m) {
+        var value = l[m[0]],
+          content =
+            value == null
+              ? '<span class="compare-empty" title="' + noRecordLabel + '">' + (d > todayDay || d < startDay || todayDay < 1 ? "—" : "-") + "</span>"
+              : m[0] === "cp" || m[0] === "dw"
+                ? fmt(value)
+                : esc(value);
+        h +=
+          '<td' +
+          (isToday ? ' class="tt"' : "") +
+          ">" +
+          content +
+          (value != null ? dayGain(a.id, d, m[0]) : "") +
+          "</td>";
+      });
     });
     h += "</tr>";
   }
@@ -2834,11 +2950,23 @@ document.addEventListener("keydown", function (ev) {
 document.addEventListener("click", function (ev) {
   if (ev.target && ev.target.id === "dlg") dlgClose();
 });
-var ZF = "",
+var ELEMENT_GATE_TYPES = ["Wind Gate", "Water Gate", "Darkness Gate", "Light Gate", "Fire Gate"],
+  ZF = "",
   ZT = "",
+  ZO = "all",
   ZQ = "",
   TOOLS = ["Power", "Vine", "Key", "Drill", "Challenge Stele", "Power Gate", "Elemental Gate", "Sealed Pillar", "Rank Gate", "Trait Stele"],
   RES = { Vine: "Withering Potion", Key: "Gateway Key", Drill: "Magic Drill" };
+function zoneMatchesFilters(z, opened) {
+  var isOpen = !!opened[z.id],
+    haystack = [z.name, z.region, z.type, z.level, z.unlock, z.reward].join(" ").toLowerCase();
+  return (
+    (!ZF || z.region === ZF) &&
+    (!ZT || (ZT === "Element Gate" ? ELEMENT_GATE_TYPES.indexOf(z.type) >= 0 : z.type === ZT)) &&
+    (ZO === "all" || (ZO === "opened" ? isOpen : !isOpen)) &&
+    (!ZQ || haystack.indexOf(ZQ.toLowerCase()) >= 0)
+  );
+}
 function latestRegion(a) {
   var td = diff(a.created, gd()) + 1,
     best = null,
@@ -2875,7 +3003,6 @@ function vTodo2() {
     opened = (S.zoneOpened || {})[a.id] || {},
     regions = [],
     types = [],
-    elementGateTypes = ["Wind Gate", "Water Gate", "Darkness Gate", "Light Gate", "Fire Gate"],
     seenRegions = {},
     seenTypes = {};
   zones.forEach(function (z) {
@@ -2883,7 +3010,7 @@ function vTodo2() {
       seenRegions[z.region] = true;
       regions.push(z.region);
     }
-    var filterType = elementGateTypes.indexOf(z.type) >= 0 ? "Element Gate" : z.type;
+    var filterType = ELEMENT_GATE_TYPES.indexOf(z.type) >= 0 ? "Element Gate" : z.type;
     if (!seenTypes[filterType]) {
       seenTypes[filterType] = true;
       types.push(filterType);
@@ -2893,12 +3020,7 @@ function vTodo2() {
       return !!opened[z.id];
     }).length,
     filtered = zones.filter(function (z) {
-      var haystack = [z.name, z.region, z.type, z.level, z.unlock, z.reward].join(" ").toLowerCase();
-      return (
-        (!ZF || z.region === ZF) &&
-        (!ZT || (ZT === "Element Gate" ? elementGateTypes.indexOf(z.type) >= 0 : z.type === ZT)) &&
-        (!ZQ || haystack.indexOf(ZQ.toLowerCase()) >= 0)
-      );
+      return zoneMatchesFilters(z, opened);
     });
   var h =
     "<h2>" +
@@ -2927,7 +3049,27 @@ function vTodo2() {
     opts(regions, ZF, TX("Semua region")) +
     '</select><select id="zoneTypeFilter">' +
     opts(types, ZT, TX("Semua jenis akses")) +
-    "</select></div>";
+    '</select><select id="zoneOpenFilter"><option value="all"' +
+    (ZO === "all" ? " selected" : "") +
+    ">" +
+    TX("Semua status") +
+    '</option><option value="opened"' +
+    (ZO === "opened" ? " selected" : "") +
+    ">" +
+    TX("Sudah dibuka") +
+    '</option><option value="not-opened"' +
+    (ZO === "not-opened" ? " selected" : "") +
+    ">" +
+    TX("Belum dibuka") +
+    "</option></select></div>";
+  if (filtered.length) {
+    h += '<div class="form zone-actions">';
+    if (ZO !== "opened")
+      h += '<button class="btn o" data-a="checkZones">' + TX("Centang semua yang tampil") + "</button>";
+    if (ZO !== "not-opened")
+      h += '<button class="btn o" data-a="uncheckZones">' + TX("Batalkan centang yang tampil") + "</button>";
+    h += "</div>";
+  }
   h += '<details class="zone-regions"><summary>' + TX("Progres tiap region") + "</summary>";
   regions.forEach(function (region) {
     var regionZones = zones.filter(function (z) {
@@ -3902,13 +4044,15 @@ function upCur(a, td, tdy) {
     : "";
   var l2 = tdy ? '<div class="a2l"><div class="mu">' + TX("Hari ini") + "</div>" + tdy + "</div>" : "";
   var r2 = cs.length
-    ? '<div class="a2r"><div class="mu">Currency region</div>' +
+    ? '<div class="a2r' +
+      (l2 ? "" : " full") +
+      '"><div class="mu">Currency region</div><div class="currency-list">' +
       cs
         .map(function (r) {
           return '<div class="cr"><span>' + esc(r) + "</span><b>" + fmt(curVal(a.id, r)) + "</b></div>";
         })
         .join("") +
-      "</div>"
+      "</div></div>"
     : "";
   return (l2 || r2 ? '<div class="a2">' + l2 + r2 + "</div>" : "") + ur;
 }
@@ -4062,7 +4206,14 @@ document.addEventListener("click", function (ev) {
   PENDT = Date.now();
   if (d.a !== "undo")
     UNSNAP =
-      d.delplan || d.deljob || d.deltodo || d.a === "delCode" || d.a === "clearDone" || (d.a === "delAcc" && DELC === d.id)
+      d.delplan ||
+      d.deljob ||
+      d.deltodo ||
+      d.a === "delCode" ||
+      d.a === "clearDone" ||
+      d.a === "checkZones" ||
+      d.a === "uncheckZones" ||
+      (d.a === "delAcc" && DELC === d.id)
         ? JSON.stringify(S)
         : null;
   function rm(k, id) {
@@ -4122,6 +4273,27 @@ document.addEventListener("click", function (ev) {
     S.todo = (S.todo || []).filter(function (x) {
       return !(x.acc === S.sel && x.done);
     });
+  } else if (d.a === "checkZones" || d.a === "uncheckZones") {
+    var zoneState = (S.zoneOpened || {})[S.sel] || {},
+      shouldOpen = d.a === "checkZones",
+      changed = false;
+    S.zoneOpened = S.zoneOpened || {};
+    S.zoneOpened[S.sel] = zoneState;
+    (ZONES || []).filter(function (z) {
+      return zoneMatchesFilters(z, zoneState);
+    }).forEach(function (z) {
+      if (shouldOpen && !zoneState[z.id]) {
+        zoneState[z.id] = 1;
+        changed = true;
+      } else if (!shouldOpen && zoneState[z.id]) {
+        delete zoneState[z.id];
+        changed = true;
+      }
+    });
+    if (!changed) {
+      PEND = null;
+      UNSNAP = null;
+    }
   } else if (d.a === "pf") {
     PF = d.k;
   } else if (d.a === "editPlan") {
@@ -4696,6 +4868,35 @@ document.addEventListener("change", function (ev) {
     render();
     return;
   }
+  if (t.id === "tableMetric") {
+    TBLMETRIC = t.value;
+    render();
+    return;
+  }
+  if (t.id === "tableOrder") {
+    TBLORDER = t.value;
+    render();
+    return;
+  }
+  if (t.id === "tableAllAccounts") {
+    TBLACCOUNTS = t.checked ? null : [];
+    render();
+    return;
+  }
+  if (d.tableAccount !== undefined) {
+    var selectedIds =
+      TBLACCOUNTS === null
+        ? S.accounts.map(function (x) {
+            return x.id;
+          })
+        : TBLACCOUNTS.slice(),
+      selectedIndex = selectedIds.indexOf(d.tableAccount);
+    if (t.checked && selectedIndex < 0) selectedIds.push(d.tableAccount);
+    else if (!t.checked && selectedIndex >= 0) selectedIds.splice(selectedIndex, 1);
+    TBLACCOUNTS = selectedIds.length === S.accounts.length ? null : selectedIds;
+    render();
+    return;
+  }
   if (t.id === "tdt" || /^qtl_/.test(t.id)) {
     t.dataset.m = t.value ? "1" : "";
     return;
@@ -4728,6 +4929,11 @@ document.addEventListener("change", function (ev) {
   }
   if (t.id === "zoneTypeFilter") {
     ZT = t.value;
+    render();
+    return;
+  }
+  if (t.id === "zoneOpenFilter") {
+    ZO = t.value;
     render();
     return;
   }

@@ -6,7 +6,7 @@ A simple static website to track your day-by-day **Sword x Staff** account progr
 
 - One or more accounts, each with its own Day 1 (server open date). Every day is counted from Day 1.
 - Daily progress cards for CP, level, and Dawnium, with change markers from the previous record.
-- Comparison table of all accounts by server day.
+- Comparison table of all accounts by server day, with latest-stat summaries, account/metric filters, day-order controls, and sticky headers.
 - Calendar and schedule list (regions, dungeons, events, seasons, job changes), editable and importable from text.
 - Region currency tracking, per-account opened-area checklists, and a copy-friendly gift code list.
 - Full backup and per-category backup: export/import JSON, download files, and copy as text or TSV.
@@ -41,7 +41,7 @@ Keep the relative paths (`css/style.css`, `js/app.js`, `js/i18n.js`, `js/intro.j
 1. Open the **Akun** (Accounts) tab and set the account name, Day 1 (server open date), and job path.
 2. On the **Semua akun** or **Progres** tab, tap ✎ to fill in CP, level, and Dawnium for today.
 3. Use **Kalender** and **Jadwal** to view or edit events. Import from text uses one line per schedule: `day | type | name | note | tier=CP | level | until day | repeat | stop`.
-4. Use **Area Dibuka** to track opened zones per account and **Gift Code** to keep a list of redeem codes that you can copy in one tap.
+4. Use **Area Dibuka** to track opened zones per account. Filter by status, region, access type, or search, then check or uncheck all currently shown areas. Use **Gift Code** to keep a list of redeem codes that you can copy in one tap.
 5. Use **Pengaturan** (Settings) to back up or restore data.
 
 ## Backup format
