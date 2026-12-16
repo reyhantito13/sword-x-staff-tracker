@@ -41,9 +41,40 @@ function fmtIn(n) {
   return Math.round(pn(fmt(n))) !== n ? String(n) : fmt(n);
 }
 function def() {
-  var t = gd();
+  // Shift the sample timeline and leave its latest record a week in the past.
+  var accountId = "demo",
+    created = addD(gd(), 1 - DEMO_ACCOUNT_DATA.records.length - 7),
+    demoLog = {},
+    openedZones = {},
+    logs = {},
+    cval = {},
+    zoneOpened = {};
+  DEMO_ACCOUNT_DATA.records.forEach(function (r, i) {
+    var entry = {};
+    if (r[0] != null) entry.cp = r[0];
+    if (r[1] != null) entry.lv = r[1];
+    if (r[2] != null) entry.dw = r[2];
+    demoLog[i + 1] = entry;
+  });
+  DEMO_ACCOUNT_DATA.openedZones.forEach(function (id) {
+    openedZones[id] = 1;
+  });
+  logs[accountId] = demoLog;
+  cval[accountId] = DEMO_ACCOUNT_DATA.currency;
+  zoneOpened[accountId] = openedZones;
   return {
-    accounts: [{ id: "a1", name: TX("Akun 1"), server: "", created: t }],
+    accounts: [
+      {
+        id: accountId,
+        name: TX("Akun Demo"),
+        server: TX("Server Demo"),
+        created: created,
+        start: created,
+        path: DEMO_ACCOUNT_DATA.path,
+        stage: DEMO_ACCOUNT_DATA.stage,
+        job: DEMO_ACCOUNT_DATA.job,
+      },
+    ],
     plan: [
       { id: "p1", day: 1, type: "region", name: "Verdantglade" },
       {
@@ -77,8 +108,10 @@ function def() {
       { id: "p6", day: 15, type: "event", name: "Grand Treasure Hunt #2", note: "Pilihan hadiah: Lucky Idol" },
     ],
     jobs: [{ id: "j1", name: "2nd Job Change", lv: 44 }],
-    log: {},
-    sel: "a1",
+    log: logs,
+    cval: cval,
+    zoneOpened: zoneOpened,
+    sel: accountId,
     tab: "prog",
     ahead: 10,
   };
@@ -92,7 +125,13 @@ if (!S || !S.accounts) {
   S = SEED && SEED.accounts ? JSON.parse(JSON.stringify(SEED)) : def();
   try {
     var o = JSON.parse(localStorage.getItem("sxs-tracker-v1"));
-    if (o && o.accounts) S.accounts = o.accounts;
+    if (o && o.accounts) {
+      S.accounts = o.accounts;
+      S.log = {};
+      S.cval = {};
+      S.zoneOpened = {};
+      S.sel = S.accounts[0].id;
+    }
   } catch (e) {}
 }
 var SCHEMA_V = 2;

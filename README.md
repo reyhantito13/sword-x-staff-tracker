@@ -5,6 +5,7 @@ A simple static website to track your day-by-day **Sword x Staff** account progr
 ## Features
 
 - One or more accounts, each with its own Day 1 (server open date). Every day is counted from Day 1.
+- Fresh browser profiles start with a masked demo account and sample progress; existing browser data is left unchanged.
 - Daily progress cards for CP, level, and Dawnium, with change markers from the previous record.
 - Comparison table of all accounts by server day, with latest-stat summaries, account/metric filters, day-order controls, and sticky headers.
 - Calendar and schedule list (regions, dungeons, events, seasons, job changes), editable and importable from text.
@@ -34,7 +35,7 @@ This project has no build step. Upload the folder (or push it to a Git repositor
 - **Netlify / Vercel / Cloudflare Pages**: connect the repository, leave the build command empty, and set the publish directory to the project root.
 - **Any web server**: copy `index.html`, `css/`, `js/`, `icon.svg`, and `manifest.webmanifest`.
 
-Keep the relative paths (`css/style.css`, `js/app.js`, `js/i18n.js`, `js/intro.js`) unchanged when you deploy.
+Keep the relative paths (`css/style.css`, `js/i18n.js`, `js/zone-data.js`, `js/demo-account.js`, `js/app.js`, `js/intro.js`) unchanged when you deploy.
 
 ## Usage
 

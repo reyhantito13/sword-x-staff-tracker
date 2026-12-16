@@ -365,6 +365,8 @@ var EN = {
   "Teks backup tidak valid.": "Invalid backup text.",
   "Currency tersimpan": "Currency saved",
   "Akun 1": "Account 1",
+  "Akun Demo": "Demo Account",
+  "Server Demo": "Demo Server",
   "Data disimpan di local storage browser ini, sehingga tidak ikut berpindah antar perangkat atau browser.":
     "Data is stored in this browser's local storage, so it does not sync across devices or browsers.",
   "Isi angka yang valid, misalnya 1.2K.": "Enter a valid number, e.g. 1.2K.",
