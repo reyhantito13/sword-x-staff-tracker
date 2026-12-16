@@ -1,6 +1,3 @@
-/* Hook cadangan (mis. sinkronisasi ke database). save() memanggilnya, tetapi
-   sebelumnya tidak pernah didefinisikan sehingga save() melempar ReferenceError. */
-function dbPush() {}
 var K = "sxs-v2",
   TY = { region: "Region", dungeon: "Dungeon", event: "Event", season: "Season" };
 function uid() {
@@ -16,8 +13,8 @@ function diff(a, b) {
   return Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 }
 function esc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
-    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
   });
 }
 function pn(s) {
@@ -37,15 +34,39 @@ function fmt(n) {
   for (var i = 0; i < 3; i++) if (n >= u[i][0]) return +(n / u[i][0]).toFixed(3) + u[i][1];
   return String(n);
 }
+/* Value for an edit input: the short form only if it round-trips to the exact number. */
+function fmtIn(n) {
+  if (n == null || n === "") return "";
+  if (typeof n !== "number") return String(n);
+  return Math.round(pn(fmt(n))) !== n ? String(n) : fmt(n);
+}
 function def() {
   var t = gd();
   return {
     accounts: [{ id: "a1", name: TX("Akun 1"), server: "", created: t }],
     plan: [
       { id: "p1", day: 1, type: "region", name: "Verdantglade" },
-      { id: "p2", day: 1, type: "dungeon", name: "Auroradrasil", hard: 36000 },
+      {
+        id: "p2",
+        day: 1,
+        type: "dungeon",
+        name: "Auroradrasil",
+        tiers: [
+          ["Normal", 0],
+          ["Hard", 36000],
+        ],
+      },
       { id: "p3", day: 4, type: "region", name: "Cinder Ridge", note: "Estimasi" },
-      { id: "p4", day: 4, type: "dungeon", name: "Mecha Summit", hard: 180000 },
+      {
+        id: "p4",
+        day: 4,
+        type: "dungeon",
+        name: "Mecha Summit",
+        tiers: [
+          ["Normal", 0],
+          ["Hard", 180000],
+        ],
+      },
       {
         id: "p5",
         day: 8,
@@ -59,7 +80,6 @@ function def() {
     log: {},
     sel: "a1",
     tab: "prog",
-    back: 2,
     ahead: 10,
   };
 }
@@ -75,41 +95,91 @@ if (!S || !S.accounts) {
     if (o && o.accounts) S.accounts = o.accounts;
   } catch (e) {}
 }
-S.plan = (S.plan || []).filter(function (x) {
-  return !/^\d+$/.test(x.name);
-});
-S.plan.forEach(function (x) {
-  if (x.type === "season" && /^Launch Window/.test(x.name)) {
-    x.name = "Pre-Season";
-    x.end = 10;
+var SCHEMA_V = 2;
+/* One-time data migrations, guarded by S.v. Never runs again on every save. */
+function migrate() {
+  if (S.v === SCHEMA_V) return;
+  S.plan = (S.plan || []).filter(function (x) {
+    return x && !/^\d+$/.test(x.name);
+  });
+  S.plan.forEach(function (x) {
+    if (x.type === "season" && /^Launch Window/.test(x.name)) {
+      x.name = "Pre-Season";
+      x.end = 10;
+    }
+    if (x.type === "dungeon" && !x.tiers && (x.hard || x.normal)) {
+      x.tiers = [
+        ["Normal", +x.normal || 0],
+        ["Hard", +x.hard || 0],
+      ];
+      delete x.hard;
+      delete x.normal;
+    }
+    if (/Loong Heaven/.test(x.name || "")) x.name = x.name.replace(/Loong Heaven/g, "Loong Haven");
+    if (/Loong Heaven/.test(x.note || "")) x.note = x.note.replace(/Loong Heaven/g, "Loong Haven");
+  });
+  if (S.cnote) {
+    S.cval = S.cval || {};
+    Object.keys(S.cnote).forEach(function (a) {
+      Object.keys(S.cnote[a]).forEach(function (r) {
+        var v = pn(S.cnote[a][r]);
+        if (typeof v === "number" && !isNaN(v)) {
+          (S.cval[a] = S.cval[a] || {})[r] = v;
+        }
+      });
+    });
+    delete S.cnote;
   }
-});
+  S.plan.forEach(function (p) {
+    if (p.tiers)
+      p.tiers.forEach(function (t) {
+        if (/^inferno$/i.test(t[0])) t[0] = "Purgatory";
+      });
+    if (p.name === "Acme Nexus" && p.day === 71) {
+      p.day = 61;
+      p.note = "Seasonal map terbuka";
+    }
+  });
+  S.v = SCHEMA_V;
+}
+migrate();
 S.codes = S.codes || [];
+/* Copy of the data without UI state, for backups. */
+function backupObj() {
+  var o = JSON.parse(JSON.stringify(S));
+  delete o.tab;
+  delete o.sel;
+  delete o.pall;
+  delete o.more;
+  delete o.back;
+  delete o._t;
+  return o;
+}
 function mergeIn(o) {
-  var cur = S,
-    cc = cur.codes || [];
+  var cur = S;
   S = o;
   S.plan = S.plan || [];
   S.jobs = S.jobs || [];
   S.log = S.log || {};
   if (!Array.isArray(S.codes)) {
-    S.codes = cc;
+    S.codes = cur.codes || [];
     if (cur.seedC) S.seedC = cur.seedC;
   } else {
-    cc.forEach(function (c) {
-      var m = S.codes.filter(function (x) {
-        return x.code.toLowerCase() === c.code.toLowerCase();
-      })[0];
-      if (!m) S.codes.push(c);
-      else {
-        m.red = Object.assign({}, c.red || {}, m.red || {});
-        if (!m.exp && c.exp) m.exp = c.exp;
-        if (c.forced) m.forced = true;
-      }
-    });
-    S.seedC = S.seedC || cur.seedC;
+    S.seedC = 1;
   }
+  S.tab = cur.tab;
+  S.pall = cur.pall;
+  S.more = cur.more;
+  S.sel =
+    S.accounts && S.accounts.some(function (x) {
+      return x.id === cur.sel;
+    })
+      ? cur.sel
+      : S.accounts && S.accounts[0]
+        ? S.accounts[0].id
+        : cur.sel;
   seedCodes();
+  migrate();
 }
 function seedCodes() {
   S.codes = S.codes || [];
@@ -178,6 +248,7 @@ function msgFor(d) {
     impIdeal: TX("Tips diimpor"),
     impPlan: TX("Impor jadwal selesai"),
     imp: TX("Data dipulihkan"),
+    clearDone: TX("To-do selesai dihapus"),
   };
   if (d.delplan) return TX("Jadwal dihapus");
   if (d.deljob) return TX("Job change dihapus");
@@ -189,16 +260,13 @@ function msgFor(d) {
   return m[d.a] || null;
 }
 function save() {
-  fixNames();
   S._t = Date.now();
   try {
     localStorage.setItem(K, JSON.stringify(S));
   } catch (e) {
-    dbPush();
     toast(TX("Gagal menyimpan ke browser"), 1);
     return;
   }
-  dbPush();
   if (PEND && Date.now() - PENDT < 300) {
     UNDOS = UNSNAP;
     toast(PEND, 0, !!UNDOS);
@@ -243,14 +311,24 @@ function tabs() {
     ["all", TX("Semua akun")],
     ["prog", TX("Progres")],
     ["cal", TX("Kalender")],
-    ["todo", "To-do"],
+    ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
     ["plan", TX("Jadwal")],
     ["setup", TX("Akun")],
     ["set", TX("Pengaturan")],
   ];
   document.getElementById("tabs").innerHTML = T.map(function (t) {
-    return '<button data-tab="' + t[0] + '" class="' + (S.tab === t[0] ? "on" : "") + '">' + t[1] + "</button>";
+    return (
+      '<button role="tab" aria-selected="' +
+      (S.tab === t[0] ? "true" : "false") +
+      '" data-tab="' +
+      t[0] +
+      '" class="' +
+      (S.tab === t[0] ? "on" : "") +
+      '">' +
+      t[1] +
+      "</button>"
+    );
   }).join("");
   document.getElementById("accs").innerHTML =
     ["all", "tbl", "plan", "set", "setup", "codes"].indexOf(S.tab) >= 0
@@ -300,11 +378,6 @@ function eff(a, d, f) {
   }
   return null;
 }
-function pf(a, d, f) {
-  var l = (S.log[a] || {})[d],
-    v = l && l[f];
-  return v != null && v !== "" ? "" : eff(a, d, f) != null ? "pf" : "";
-}
 var OPEN = {},
   EDIT = null,
   SCRT = "day" + tdOf();
@@ -327,7 +400,7 @@ function vProg2() {
     h = "";
   var nx = S.plan
     .filter(function (p) {
-      return p.type === "region" && p.day > td;
+      return p.type === "region" && catOf(p) === "region" && p.day > td;
     })
     .sort(function (x, y) {
       return x.day - y.day;
@@ -415,8 +488,18 @@ function vProg2() {
     TX("Lompat ke Day") +
     '">→</button></div>';
   var sd = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
-    to = Math.max(td, 0) + Math.max(S.ahead, 14);
-  for (var d = sd; d <= to; d++) h += bannerHtml(d) + dayRow(a, d, td);
+    to = Math.max(td, 0) + Math.max(S.ahead, 14),
+    from = Math.max(sd, Math.max(td, 0) - 30 - (S.more || 0));
+  if (from > sd)
+    h +=
+      '<div class="form"><button class="btn o" data-a="moreDays">' +
+      TX("Tampilkan lebih") +
+      " (" +
+      (from - sd) +
+      " " +
+      TX("hari") +
+      ")</button></div>";
+  for (var d = from; d <= to; d++) h += bannerHtml(d) + dayRow(a, d, td);
   return h;
 }
 var CAL = { m: gd().slice(0, 7), sel: gd() },
@@ -501,7 +584,7 @@ function vCal() {
       (ds === CAL.sel ? " s" : "") +
       '" data-cal="' +
       ds +
-      '" title="' +
+      '" role="button" tabindex="0" title="' +
       esc(tt.join("\n")) +
       '"><div class="cn"><b>' +
       k +
@@ -617,7 +700,21 @@ function saveAccForm0(id) {
   }
   a.name = g("name") || a.name;
   a.server = g("server");
-  a.created = g("created") || a.created;
+  var nc = g("created") || a.created;
+  if (validDate(nc) && nc !== a.created) {
+    if (S.log[a.id] && Object.keys(S.log[a.id]).length) {
+      var sh = diff(nc, a.created),
+        nl = {};
+      Object.keys(S.log[a.id]).forEach(function (k) {
+        var nd = +k + sh;
+        if (nd >= 1) nl[nd] = S.log[a.id][k];
+      });
+      S.log[a.id] = nl;
+      PEND = TX("Day 1 berubah; catatan harian digeser mengikuti tanggal.");
+      PENDT = Date.now();
+    }
+    a.created = nc;
+  }
   a.start = g("start") || a.start || t0;
   a.job = g("job");
   var dy = diff(a.created, t0) + 1;
@@ -726,13 +823,13 @@ function vSetup2() {
             '" inputmode="numeric"></label><label>CP<input id="s_' +
             a.id +
             '_cp" value="' +
-            fmt(g("cp")) +
+            fmtIn(g("cp")) +
             '" inputmode="decimal" placeholder="' +
             TX("mis. 180K") +
             '"></label><label>Dawnium<input id="s_' +
             a.id +
             '_dw" value="' +
-            fmt(g("dw")) +
+            fmtIn(g("dw")) +
             '" inputmode="decimal"></label></div>'
           : '<div class="mu">' +
             (a.server ? "Server " + esc(a.server) + " · " : "") +
@@ -780,6 +877,13 @@ function vAll2() {
       '</h2><p class="mu">' +
       TX("Ketuk ✎ untuk memperbarui CP, level, Dawnium, dan currency region. Nilai awal diambil dari data terakhir.") +
       "</p>";
+  if (!S.bk || diff(S.bk, gd()) >= 7)
+    h +=
+      '<div class="ban"><div class="mu">' +
+      TX("Data hanya tersimpan di browser ini. Belum ada backup terbaru.") +
+      ' <button class="btn o" data-a="gotoset" style="padding:1px 8px">' +
+      TX("Buat backup") +
+      "</button></div></div>";
   S.accounts.forEach(function (a) {
     var td = diff(a.created, today) + 1,
       l = L(a.id, td),
@@ -821,7 +925,7 @@ function vAll2() {
           '<div class="in3"><label>CP<input id="q_' +
           a.id +
           '_cp" value="' +
-          fmt(g("cp")) +
+          fmtIn(g("cp")) +
           '" inputmode="decimal"></label><label>Level<input id="q_' +
           a.id +
           '_lv" value="' +
@@ -829,7 +933,7 @@ function vAll2() {
           '" inputmode="numeric"></label><label>Dawnium<input id="q_' +
           a.id +
           '_dw" value="' +
-          fmt(g("dw")) +
+          fmtIn(g("dw")) +
           '" inputmode="decimal"></label></div>' +
           curInputs(a);
       else
@@ -963,19 +1067,13 @@ function codeCard(c) {
       TX("Batal") +
       "</button></div></div>"
     );
-  var ex = codeExpired(c),
-    red = c.red || {},
-    n = S.accounts.filter(function (a) {
-      return red[a.id];
-    }).length;
   return (
-    '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><div style="min-width:0"><span class="cdc">' +
+    '<div class="row" style="flex-wrap:wrap"><span class="cdc" style="flex:1 1 120px;user-select:all">' +
     esc(c.code) +
     "</span>" +
-    (c.reward ? '<div class="mu">' + esc(c.reward) + "</div>" : "") +
-    '<div style="margin-top:3px">' +
+    (c.reward ? '<span class="mu">' + esc(c.reward) + "</span>" : "") +
     codeTag(c) +
-    '</div></div><div style="display:flex;gap:6px"><button class="ib" data-a="copyCode" data-id="' +
+    '<button class="ib" data-a="copyCode" data-id="' +
     c.id +
     '" title="' +
     TX("Salin kode") +
@@ -983,52 +1081,21 @@ function codeCard(c) {
     TX("Salin kode") +
     '">⧉</button><button class="ib" data-a="editCode" data-id="' +
     c.id +
-    '" title="Edit" aria-label="Edit">✎</button><button class="ib" data-a="delCode" data-id="' +
+    '" title="Edit" aria-label="Edit">✎</button><button class="ib" data-a="togExp" data-id="' +
+    c.id +
+    '" title="' +
+    (c.forced ? TX("Aktifkan lagi") : TX("Tandai kedaluwarsa")) +
+    '" aria-label="' +
+    (c.forced ? TX("Aktifkan lagi") : TX("Tandai kedaluwarsa")) +
+    '">' +
+    (c.forced ? "↺" : "⌛") +
+    '</button><button class="ib" data-a="delCode" data-id="' +
     c.id +
     '" title="' +
     TX("Hapus") +
     '" aria-label="' +
     TX("Hapus") +
-    '">🗑</button></div></div><div class="rl">' +
-    S.accounts
-      .map(function (a) {
-        return (
-          '<label class="' +
-          (red[a.id] ? "on" : "") +
-          '"><input type="checkbox" data-rdm="' +
-          c.id +
-          '" data-ac="' +
-          a.id +
-          '"' +
-          (red[a.id] ? " checked" : "") +
-          ">" +
-          esc(a.name) +
-          "</label>"
-        );
-      })
-      .join("") +
-    '</div><div class="mu" style="margin-top:4px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span>' +
-    TX("Diredeem ") +
-    n +
-    "/" +
-    S.accounts.length +
-    TX(" akun") +
-    (!ex && n < S.accounts.length
-      ? TX(" · belum: ") +
-        S.accounts
-          .filter(function (a) {
-            return !red[a.id];
-          })
-          .map(function (a) {
-            return esc(a.name);
-          })
-          .join(", ")
-      : "") +
-    '</span><a href="#" data-a="togExp" data-id="' +
-    c.id +
-    '" style="color:var(--mu)" onclick="return false">' +
-    (c.forced ? TX("Aktifkan lagi") : ex ? "" : TX("Tandai kedaluwarsa")) +
-    "</a></div></div>"
+    '">🗑</button></div>'
   );
 }
 function vCodes() {
@@ -1045,30 +1112,8 @@ function vCodes() {
     });
   var h =
     '<h2>Gift Code</h2><p class="mu">' +
-    TX(
-      "Centang akun yang sudah meredeem tiap kode. Kode otomatis pindah ke Kedaluwarsa setelah tanggal berlaku lewat.",
-    ) +
+    TX("Daftar kode aktif dan kedaluwarsa. Salin satu kode dengan ⧉, atau salin semua kode aktif sekaligus.") +
     "</p>";
-  h +=
-    '<div class="in3 sv">' +
-    S.accounts
-      .map(function (a) {
-        var u = act.filter(function (c) {
-          return !(c.red && c.red[a.id]);
-        }).length;
-        return (
-          '<div class="st"><b style="' +
-          (u ? "color:var(--wa)" : "color:var(--ok)") +
-          '">' +
-          u +
-          '</b><span class="mu">' +
-          esc(a.name) +
-          TX(" · belum redeem") +
-          "</span></div>"
-        );
-      })
-      .join("") +
-    "</div>";
   h +=
     '<div class="form"><input type="text" id="cn_code" placeholder="' +
     TX("Kode") +
@@ -1082,6 +1127,10 @@ function vCodes() {
   h +=
     '<div class="form"><button class="btn o" data-a="cbulkT">' +
     (CBULK ? TX("Tutup tambah banyak") : TX("Tambah banyak")) +
+    '</button><button class="btn o" data-a="copyCodes"' +
+    (act.length ? "" : " disabled") +
+    ">" +
+    TX("Salin semua kode aktif") +
     "</button></div>";
   if (CBULK)
     h +=
@@ -1100,7 +1149,7 @@ function vCodes() {
     act.length +
     ")</h2>" +
     (act.length
-      ? act.map(codeCard).join("")
+      ? '<div class="box">' + act.map(codeCard).join("") + "</div>"
       : '<div class="box"><div class="empty">' + TX("Belum ada kode aktif.") + "</div></div>");
   h +=
     "<h2>" +
@@ -1108,7 +1157,7 @@ function vCodes() {
     exp.length +
     ")</h2>" +
     (exp.length
-      ? exp.map(codeCard).join("")
+      ? '<div class="box">' + exp.map(codeCard).join("") + "</div>"
       : '<div class="box"><div class="empty">' + TX("Belum ada kode kedaluwarsa.") + "</div></div>");
   return h;
 }
@@ -1138,7 +1187,7 @@ function tierStr(p) {
   return p.tiers
     ? p.tiers
         .map(function (t) {
-          return t[0] + "=" + (t[1] ? fmt(t[1]) : "-");
+          return t[0] + "=" + (t[1] ? fmtIn(t[1]) : "-");
         })
         .join(", ")
     : "";
@@ -1175,7 +1224,6 @@ function jobName(c, st) {
   var nm = [c.c].concat(c.t)[Math.min(st, 7) - 1];
   return (st > 1 ? nm + " · " + c.c : c.c) + " (" + c.n + ")";
 }
-fixNames();
 seedRegions();
 seedEvents();
 if (S.tab === "area") S.tab = "all";
@@ -1424,7 +1472,14 @@ function catOptions() {
 }
 function catData(c) {
   if (c === "accounts")
-    return { _cat: "accounts", accounts: S.accounts, log: S.log, cval: S.cval || {}, todo: S.todo || [], sel: S.sel };
+    return {
+      _cat: "accounts",
+      accounts: S.accounts,
+      log: S.log,
+      cval: S.cval || {},
+      todo: S.todo || [],
+      zoneOpened: S.zoneOpened || {},
+    };
   if (c === "codes") return { _cat: "codes", codes: S.codes || [] };
   if (c === "sch_job") return { _cat: "schedule", _sub: "job", jobs: S.jobs };
   if (c === "sch_tips") return { _cat: "schedule", _sub: "tips", tips: S.tips || {} };
@@ -1488,12 +1543,12 @@ function applyCat(o) {
     S.log = o.log || {};
     S.cval = o.cval || {};
     S.todo = o.todo || [];
+    S.zoneOpened = o.zoneOpened || {};
     S.sel = S.accounts.some(function (x) {
-      return x.id === o.sel;
+      return x.id === S.sel;
     })
-      ? o.sel
+      ? S.sel
       : S.accounts[0].id;
-    S.pall = false;
   } else if (c === "codes") {
     if (!Array.isArray(o.codes)) throw 0;
     S.codes = o.codes;
@@ -1501,8 +1556,66 @@ function applyCat(o) {
   } else throw 0;
   return c;
 }
+function safeId(id) {
+  return typeof id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(id);
+}
+/* Reject unsafe ids from imported files so they are safe in HTML attributes. */
+function sanitizeImport(o) {
+  if (!o || typeof o !== "object") return o;
+  var map = {};
+  function fix(list, pre) {
+    if (!Array.isArray(list)) return;
+    list.forEach(function (x) {
+      if (!x || typeof x !== "object") return;
+      if (!safeId(x.id)) {
+        var nid = pre + uid();
+        map[x.id] = nid;
+        x.id = nid;
+      }
+    });
+  }
+  fix(o.accounts, "a");
+  fix(o.plan, "p");
+  fix(o.jobs, "j");
+  fix(o.todo, "t");
+  fix(o.codes, "c");
+  function remap(id) {
+    return map[id] || id;
+  }
+  ["log", "cval", "cnote"].forEach(function (k) {
+    if (o[k] && typeof o[k] === "object") {
+      var nk = {};
+      Object.keys(o[k]).forEach(function (a) {
+        nk[remap(a)] = o[k][a];
+      });
+      if (o.zoneOpened && typeof o.zoneOpened === "object") {
+        var nz = {};
+        Object.keys(o.zoneOpened).forEach(function (a) {
+          nz[remap(a)] = o.zoneOpened[a];
+        });
+        o.zoneOpened = nz;
+      }
+      o[k] = nk;
+    }
+  });
+  (o.todo || []).forEach(function (t) {
+    if (t && t.acc) t.acc = remap(t.acc);
+  });
+  (o.codes || []).forEach(function (c) {
+    if (c && c.red && typeof c.red === "object") {
+      var nr = {};
+      Object.keys(c.red).forEach(function (a) {
+        nr[remap(a)] = c.red[a];
+      });
+      c.red = nr;
+    }
+  });
+  if (o.sel && map[o.sel]) o.sel = map[o.sel];
+  return o;
+}
 function importAny(o) {
   if (!o || typeof o !== "object") throw 0;
+  o = sanitizeImport(o);
   if (o._cat) return applyCat(o);
   if (!o.accounts) throw 0;
   mergeIn(o);
@@ -1553,6 +1666,7 @@ function delAccount(id) {
   });
   delete S.log[id];
   if (S.cval) delete S.cval[id];
+  if (S.zoneOpened) delete S.zoneOpened[id];
   (S.codes || []).forEach(function (c) {
     if (c.red) delete c.red[id];
   });
@@ -1854,7 +1968,7 @@ function specProg() {
       if (f === "acc" || f === "day") return r[f];
       var e = (S.log[r.acc] || {})[r.day] || {},
         v = e[f];
-      if (f === "cp" || f === "dw") return v == null || v === "" ? "" : fmt(v);
+      if (f === "cp" || f === "dw") return v == null || v === "" ? "" : fmtIn(v);
       return v == null ? "" : v;
     },
     set: function (r, f, v) {
@@ -1885,7 +1999,7 @@ function specProg() {
       } else if (f === "lv") {
         var l = Math.floor(+v);
         if (!v.trim()) delete e.lv;
-        else if (!l || l < 0) return "Isi angka yang valid, misalnya 36K atau 1.8B.";
+        else if (!l || l < 0) return "Isi level yang valid.";
         else e.lv = l;
       } else {
         if (v.trim()) e.note = v;
@@ -1921,7 +2035,7 @@ function specCur() {
       { f: "val", l: "Nilai", t: "t", w: 100 },
     ],
     get: function (r, f) {
-      return f === "val" ? fmt(S.cval[r.acc][r.region]) : r[f];
+      return f === "val" ? fmtIn(S.cval[r.acc][r.region]) : r[f];
     },
     set: function (r, f, v) {
       if (f === "val") {
@@ -2146,6 +2260,26 @@ function tbEdit(t) {
   render();
   toast(TX("Tabel diperbarui"), 0, true);
 }
+function bkRemindHtml() {
+  if (!S.bk)
+    return (
+      '<p class="mu" style="color:var(--wa)">' +
+      TX("Anda belum pernah membuat backup. Semua data hanya tersimpan di browser ini.") +
+      "</p>"
+    );
+  var n = diff(S.bk, gd());
+  if (n >= 7)
+    return (
+      '<p class="mu" style="color:var(--wa)">' +
+      TX("Backup terakhir: ") +
+      S.bk +
+      " (" +
+      Dn(n) +
+      TX(" lalu). Buat backup lagi agar data aman.") +
+      "</p>"
+    );
+  return '<p class="mu">' + TX("Backup terakhir: ") + S.bk + "</p>";
+}
 function vSet2() {
   var full = sumTable(sumRows(true)),
     sp = tbSpec(),
@@ -2187,6 +2321,7 @@ function vSet2() {
       "Data tersimpan di browser ini. Simpan sebagai teks atau file untuk backup, atau muat dari teks atau file untuk memulihkan.",
     ) +
     "</p>" +
+    bkRemindHtml() +
     full +
     '<div class="form"><button class="btn" data-a="opensave" data-k="full">' +
     TX("Simpan data sebagai teks") +
@@ -2196,7 +2331,7 @@ function vSet2() {
     '<details><summary class="mu">' +
     TX("Data mentah (JSON)") +
     '</summary><textarea id="bk" style="min-height:120px">' +
-    esc(JSON.stringify(S)) +
+    esc(JSON.stringify(backupObj())) +
     '</textarea><div class="form"><button class="btn" data-a="imp">' +
     TX("Muat dari teks") +
     '</button><button class="btn o" data-a="bkcopy">' +
@@ -2248,7 +2383,7 @@ function ctLabel(ct) {
   return ct ? (ct.indexOf("sch_") === 0 ? TX("Jadwal") + " \u00b7 " : "") + TX(CATN[ct]) : TX("Backup keseluruhan");
 }
 function savePayload() {
-  return DLG && DLG.scope === "full" ? S : catData(BKCAT);
+  return DLG && DLG.scope === "full" ? backupObj() : catData(BKCAT);
 }
 function saveName(ext) {
   return "sxs-" + (DLG && DLG.scope === "full" ? "full" : BKCAT.replace("_", "-")) + "-" + gd() + ext;
@@ -2307,6 +2442,10 @@ function dlFile(ext) {
   } catch (e) {
     toast(TX("Gagal mengunduh. Pakai Salin sebagai teks."), 1);
   }
+}
+function markBackup() {
+  S.bk = gd();
+  save();
 }
 function copyText(txt) {
   var fb = function () {
@@ -2640,54 +2779,66 @@ function dlgHtml() {
     "</button></div></div>"
   );
 }
+var DLGFOC = null;
 function dlgOpen() {
   var d = document.getElementById("dlg");
   if (!d) {
+    DLGFOC = document.activeElement;
     d = document.createElement("div");
     d.id = "dlg";
     d.className = "dlgb";
     document.body.appendChild(d);
   }
   d.innerHTML = dlgHtml();
+  var f = d.querySelector(".dlgc button, .dlgc textarea, .dlgc input");
+  if (f && f.focus)
+    try {
+      f.focus();
+    } catch (e) {}
 }
 function dlgClose() {
   var d = document.getElementById("dlg");
   if (d) d.remove();
   DLG = null;
+  if (DLGFOC && DLGFOC.focus) {
+    try {
+      DLGFOC.focus();
+    } catch (e) {}
+  }
+  DLGFOC = null;
 }
 document.addEventListener("keydown", function (ev) {
-  if (ev.key === "Escape") dlgClose();
+  var d = document.getElementById("dlg");
+  if (!d) return;
+  if (ev.key === "Escape") {
+    dlgClose();
+    return;
+  }
+  if (ev.key !== "Tab") return;
+  var f = [].slice
+    .call(d.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+    .filter(function (x) {
+      return !x.disabled && x.offsetParent !== null;
+    });
+  if (!f.length) return;
+  var first = f[0],
+    last = f[f.length - 1];
+  if (ev.shiftKey && document.activeElement === first) {
+    ev.preventDefault();
+    last.focus();
+  } else if (!ev.shiftKey && document.activeElement === last) {
+    ev.preventDefault();
+    first.focus();
+  }
 });
 document.addEventListener("click", function (ev) {
   if (ev.target && ev.target.id === "dlg") dlgClose();
 });
-function fixNames() {
-  if (S.cnote) {
-    S.cval = S.cval || {};
-    Object.keys(S.cnote).forEach(function (a) {
-      Object.keys(S.cnote[a]).forEach(function (r) {
-        var v = pn(S.cnote[a][r]);
-        if (typeof v === "number" && !isNaN(v)) {
-          (S.cval[a] = S.cval[a] || {})[r] = v;
-        }
-      });
-    });
-    delete S.cnote;
-  }
-  S.plan.forEach(function (p) {
-    if (p.tiers)
-      p.tiers.forEach(function (t) {
-        if (/^inferno$/i.test(t[0])) t[0] = "Purgatory";
-      });
-    if (p.name === "Acme Nexus" && p.day === 71) {
-      p.day = 61;
-      p.note = "Seasonal map terbuka";
-    }
-  });
-}
-var TFR = null,
-  TFT = "",
-  TOOLS = ["Power", "Vine", "Key", "Drill"];
+var ZF = "",
+  ZT = "",
+  ZQ = "",
+  TOOLS = ["Power", "Vine", "Key", "Drill", "Challenge Stele", "Power Gate", "Elemental Gate", "Sealed Pillar", "Rank Gate", "Trait Stele"],
+  RES = { Vine: "Withering Potion", Key: "Gateway Key", Drill: "Magic Drill" };
 function latestRegion(a) {
   var td = diff(a.created, gd()) + 1,
     best = null,
@@ -2720,96 +2871,139 @@ function opts(list, sel, ph) {
 }
 function vTodo2() {
   var a = acc(),
-    all = (S.todo || []).filter(function (x) {
-      return x.acc === a.id;
-    }),
-    RL = regionFor(a),
-    dr = latestRegion(a) || "",
-    fr = TFR === null ? dr : TFR;
-  var l = all
-    .filter(function (x) {
-      return (!fr || x.region === fr || (TFR === null && !x.region)) && (!TFT || x.tool === TFT);
-    })
-    .sort(function (x, y) {
-      return (x.done ? 1 : 0) - (y.done ? 1 : 0);
+    zones = ZONES || [],
+    opened = (S.zoneOpened || {})[a.id] || {},
+    regions = [],
+    types = [],
+    elementGateTypes = ["Wind Gate", "Water Gate", "Darkness Gate", "Light Gate", "Fire Gate"],
+    seenRegions = {},
+    seenTypes = {};
+  zones.forEach(function (z) {
+    if (!seenRegions[z.region]) {
+      seenRegions[z.region] = true;
+      regions.push(z.region);
+    }
+    var filterType = elementGateTypes.indexOf(z.type) >= 0 ? "Element Gate" : z.type;
+    if (!seenTypes[filterType]) {
+      seenTypes[filterType] = true;
+      types.push(filterType);
+    }
+  });
+  var openedN = zones.filter(function (z) {
+      return !!opened[z.id];
+    }).length,
+    filtered = zones.filter(function (z) {
+      var haystack = [z.name, z.region, z.type, z.level, z.unlock, z.reward].join(" ").toLowerCase();
+      return (
+        (!ZF || z.region === ZF) &&
+        (!ZT || (ZT === "Element Gate" ? elementGateTypes.indexOf(z.type) >= 0 : z.type === ZT)) &&
+        (!ZQ || haystack.indexOf(ZQ.toLowerCase()) >= 0)
+      );
     });
   var h =
-    "<h2>To-do " +
+    "<h2>" +
+    TX("Area Dibuka") +
+    " · " +
     esc(a.name) +
-    '</h2><div class="form"><input type="text" id="tdn" placeholder="' +
-    TX("Misal: buka area X") +
-    '"><select id="tdr">' +
-    opts(RL, dr, "Region") +
-    '</select><select id="tdt">' +
-    opts(TOOLS, "", "Tool") +
-    '</select><button class="btn" data-a="addTodo">' +
-    TX("Tambah") +
-    "</button></div>";
-  h +=
-    '<div class="form" style="align-items:center"><span class="mu">Filter</span><select id="tfr">' +
-    opts(RL, fr, TX("Semua region")) +
-    '</select><select id="tft">' +
-    opts(TOOLS, TFT, TX("Semua tool")) +
+    "</h2><p class=\"mu\">" +
+    TX("Centang area yang sudah berhasil dibuka. Progres tersimpan per akun di browser ini.") +
+    '</p><div class="zone-progress"><div><b>' +
+    openedN +
+    " / " +
+    zones.length +
+    "</b> " +
+    TX("area dibuka") +
+    '</div><progress max="' +
+    zones.length +
+    '" value="' +
+    openedN +
+    '" aria-label="' +
+    TX("Progres area dibuka") +
+    '"></progress></div><div class="form zone-filters"><input type="search" id="zoneSearch" value="' +
+    esc(ZQ) +
+    '" placeholder="' +
+    TX("Cari nama area, syarat, atau hadiah") +
+    '"><select id="zoneRegionFilter">' +
+    opts(regions, ZF, TX("Semua region")) +
+    '</select><select id="zoneTypeFilter">' +
+    opts(types, ZT, TX("Semua jenis akses")) +
     "</select></div>";
-  h +=
-    '<div class="box">' +
-    (l.length
-      ? l
-          .map(function (x) {
-            if (TEDIT === x.id)
-              return (
-                '<div class="row" style="flex-wrap:wrap"><input type="text" id="tde" value="' +
-                esc(x.text) +
-                '" style="flex:1 1 160px"><select id="tder">' +
-                opts(RL.indexOf(x.region) < 0 && x.region ? RL.concat([x.region]) : RL, x.region || "", "Region") +
-                '</select><select id="tdet">' +
-                opts(TOOLS, x.tool || "", "Tool") +
-                '</select><button class="ib" data-a="saveTodo" data-id="' +
-                x.id +
-                '" title="' +
-                TX("Simpan") +
-                '" aria-label="' +
-                TX("Simpan") +
-                '">✓</button><button class="ib" data-a="cancelTodo" title="' +
-                TX("Batal") +
-                '" aria-label="' +
-                TX("Batal") +
-                '">✕</button></div>'
-              );
-            return (
-              '<div class="row' +
-              (x.done ? " done" : "") +
-              '"><input type="checkbox" data-todo="' +
-              x.id +
-              '"' +
-              (x.done ? " checked" : "") +
-              ' style="width:20px;height:20px"><span class="t">' +
-              esc(x.text) +
-              (x.region ? ' <span class="tag">' + esc(x.region) + "</span>" : "") +
-              (x.tool ? ' <span class="tag warn">' + esc(x.tool) + "</span>" : "") +
-              '</span><button class="ib" data-a="editTodo" data-id="' +
-              x.id +
-              '" title="Edit" aria-label="Edit">✎</button><button class="ib" data-deltodo="' +
-              x.id +
-              '" title="' +
-              TX("Hapus") +
-              '" aria-label="' +
-              TX("Hapus") +
-              '">🗑</button></div>'
-            );
-          })
-          .join("")
-      : '<div class="empty">' +
-        (all.length ? TX("Tidak ada to-do untuk filter ini.") : TX("Belum ada to-do untuk akun ini.")) +
-        "</div>") +
-    "</div>";
-  return h + currencyBox(a);
+  h += '<details class="zone-regions"><summary>' + TX("Progres tiap region") + "</summary>";
+  regions.forEach(function (region) {
+    var regionZones = zones.filter(function (z) {
+        return z.region === region;
+      }),
+      regionOpened = regionZones.filter(function (z) {
+        return !!opened[z.id];
+      }).length;
+    h +=
+      '<div class="zone-region-progress"><span>' +
+      esc(region) +
+      "</span><span>" +
+      regionOpened +
+      " / " +
+      regionZones.length +
+      '</span><progress max="' +
+      regionZones.length +
+      '" value="' +
+      regionOpened +
+      '" aria-label="' +
+      esc(region) +
+      " " +
+      TX("progres area") +
+      '"></progress></div>';
+  });
+  h += "</details><div class=\"zone-list\">";
+  h += filtered.length
+    ? filtered
+        .map(function (z) {
+          var isOpen = !!opened[z.id];
+          return (
+            '<div class="zone-row' +
+            (isOpen ? " opened" : "") +
+            '"><label class="zone-check"><input type="checkbox" data-zone-open="' +
+            esc(z.id) +
+            '"' +
+            (isOpen ? " checked" : "") +
+            ' aria-label="' +
+            TX(isOpen ? "Tandai area belum dibuka" : "Tandai area sudah dibuka") +
+            '"></label><div class="zone-info"><div class="zone-title"><b>' +
+            esc(z.name) +
+            '</b> <span class="tag">' +
+            esc(z.type) +
+            '</span> <span class="tag ' +
+            (isOpen ? "live" : "") +
+            '">' +
+            TX(isOpen ? "Dibuka" : "Belum dibuka") +
+            '</span></div><div class="mu">' +
+            esc(z.region) +
+            (z.level == null ? "" : " · " + TX("Level") + " " + esc(z.level)) +
+            '</div><div class="zone-meta"><span><b>' +
+            TX("Syarat buka") +
+            ":</b> " +
+            esc(z.unlock) +
+            '</span><span><b>' +
+            TX("Hadiah patung") +
+            ":</b> " +
+            esc(z.reward) +
+            "</span></div></div></div>"
+          );
+        })
+        .join("")
+    : '<div class="empty">' + TX("Tidak ada area yang cocok dengan filter.") + "</div>";
+  return h + "</div>";
 }
 function guessTool(s) {
   s = String(s || "").toLowerCase();
+  if (/\bchallenge\b/.test(s)) return "Challenge Stele";
+  if (/\btrait\b/.test(s)) return "Trait Stele";
+  if (/\bpower\s*gate\b/.test(s)) return "Power Gate";
+  if (/\belemental\s*gate\b/.test(s)) return "Elemental Gate";
+  if (/\bsealed\s*pillar\b/.test(s)) return "Sealed Pillar";
+  if (/\brank\s*gate\b/.test(s)) return "Rank Gate";
   if (/\bkeys?\b|\bkunci\b/.test(s)) return "Key";
   if (/\bvines?\b/.test(s)) return "Vine";
-  if (/\bbor\b|\bdrills?\b/.test(s)) return "Bor";
+  if (/\bbor\b|\bdrills?\b/.test(s)) return "Drill";
   if (/\bpower\b|\bcp\b/.test(s)) return "Power";
   return "";
 }
@@ -2836,7 +3030,7 @@ function todoQ2(a, ed) {
           '" style="width:20px;height:20px"><span class="t">' +
           esc(x.text) +
           (x.region ? ' <span class="tag">' + esc(x.region) + "</span>" : "") +
-          (x.tool ? ' <span class="tag warn">' + esc(x.tool) + "</span>" : "") +
+          (x.tool ? ' <span class="tag warn">' + esc(x.tool) + (RES[x.tool] ? " · " + esc(RES[x.tool]) : "") + "</span>" : "") +
           "</span></label>"
         );
       })
@@ -2968,11 +3162,11 @@ function seedEvents() {
     "Lucky Statue",
     "4th Class Skill Shards",
     "Primal Gem",
-    "Loong Heaven I Mythic Relic",
+    "Loong Haven I Mythic Relic",
     "Lucky Statue",
     "4th Class Skill Shards",
     "Primal Gem",
-    "Loong Heaven II Mythic Relic",
+    "Loong Haven II Mythic Relic",
     "Lucky Statue",
     "4th Class Skill Shards",
   ];
@@ -3455,11 +3649,11 @@ function dayStats(a, d, l, ed) {
       '<div class="in3"><label>' +
       TX("CP akhir hari") +
       '<input id="e_cp" value="' +
-      fmt(g("cp")) +
+      fmtIn(g("cp")) +
       '" inputmode="decimal"></label><label>Level<input id="e_lv" value="' +
       (g("lv") == null ? "" : g("lv")) +
       '" inputmode="numeric"></label><label>Dawnium<input id="e_dw" value="' +
-      fmt(g("dw")) +
+      fmtIn(g("dw")) +
       '" inputmode="decimal"></label></div><textarea id="e_note" placeholder="' +
       TX("Catatan untuk hari berikutnya") +
       '">' +
@@ -3554,7 +3748,7 @@ function dayRow(a, d, td) {
     '" id="day' +
     d +
     '"><div class="dh"' +
-    (isT ? "" : ' data-tog="' + d + '" style="cursor:pointer"') +
+    (isT ? "" : ' data-tog="' + d + '" role="button" tabindex="0" style="cursor:pointer;flex-wrap:nowrap"') +
     "><div><b>" +
     (isT ? "" : open ? "\u25be " : "\u25b8 ") +
     "Day " +
@@ -3666,6 +3860,7 @@ function upNext(td) {
       var b = null;
       S.plan.forEach(function (p) {
         if (p.type !== t) return;
+        if (t === "region" && catOf(p) !== "region") return;
         var d = nextStart(p, td);
         if (d != null && (!b || d < b.d)) b = { p: p, d: d };
       });
@@ -3685,7 +3880,7 @@ function upCur(a, td, tdy) {
   var ur = up.length
     ? '<div class="mu" style="margin-top:6px">' +
       TX("Akan datang") +
-      '</div><div class="upr"">' +
+      '</div><div class="upr">' +
       up
         .map(function (x) {
           return (
@@ -3729,9 +3924,9 @@ function curInputs(a) {
         '</span><input data-cvi="' +
         esc(r) +
         '" data-ac="' +
-        a.id +
+        esc(a.id) +
         '" value="' +
-        (v == null ? "" : fmt(v)) +
+        (v == null ? "" : fmtIn(v)) +
         '" inputmode="decimal" placeholder="0"></label>'
       );
     }).join("") +
@@ -3750,7 +3945,7 @@ function currencyBox(a) {
         '</b></span><input data-cv="' +
         esc(r) +
         '" value="' +
-        (v == null ? "" : fmt(v)) +
+        (v == null ? "" : fmtIn(v)) +
         '" inputmode="decimal" placeholder="0" style="width:120px;text-align:right"></div>'
       );
     }).join("") +
@@ -3793,8 +3988,33 @@ function msHtml(p, d) {
     "</div>"
   );
 }
+function curTheme() {
+  var t = document.documentElement.dataset.theme;
+  if (t === "light" || t === "dark") return t;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function themeUI() {
+  var b = document.getElementById("themeBtn");
+  if (!b) return;
+  var dark = curTheme() === "dark",
+    l = TX(dark ? "Tema terang" : "Tema gelap");
+  b.textContent = dark ? "\u2600" : "\u263e";
+  b.title = l;
+  b.setAttribute("aria-label", l);
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target && ev.target.closest ? ev.target.closest("#themeBtn") : null;
+  if (!b) return;
+  var nt = curTheme() === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = nt;
+  try {
+    localStorage.setItem("sxs-theme", nt);
+  } catch (e) {}
+  themeUI();
+});
 function render() {
   tabs();
+  themeUI();
   document.getElementById("view").innerHTML = (
     {
       all: vAll2,
@@ -3842,7 +4062,7 @@ document.addEventListener("click", function (ev) {
   PENDT = Date.now();
   if (d.a !== "undo")
     UNSNAP =
-      d.delplan || d.deljob || d.deltodo || d.a === "delCode" || (d.a === "delAcc" && DELC === d.id)
+      d.delplan || d.deljob || d.deltodo || d.a === "delCode" || d.a === "clearDone" || (d.a === "delAcc" && DELC === d.id)
         ? JSON.stringify(S)
         : null;
   function rm(k, id) {
@@ -3857,7 +4077,6 @@ document.addEventListener("click", function (ev) {
   } else if (d.acc) {
     S.sel = d.acc;
     S.pall = false;
-    TFR = null;
     EDIT = null;
     SCRT = "day" + tdOf();
   } else if (d.delplan) rm("plan", d.delplan);
@@ -3894,6 +4113,15 @@ document.addEventListener("click", function (ev) {
   } else if (d.a === "pall") {
     S.pall = true;
     SCRT = null;
+  } else if (d.a === "gotoset") {
+    S.tab = "set";
+  } else if (d.a === "moreDays") {
+    S.more = (S.more || 0) + 30;
+    SCRT = null;
+  } else if (d.a === "clearDone") {
+    S.todo = (S.todo || []).filter(function (x) {
+      return !(x.acc === S.sel && x.done);
+    });
   } else if (d.a === "pf") {
     PF = d.k;
   } else if (d.a === "editPlan") {
@@ -3985,17 +4213,7 @@ document.addEventListener("click", function (ev) {
       DELC = d.id;
       PEND = null;
     } else {
-      S.accounts = S.accounts.filter(function (x) {
-        return x.id !== d.id;
-      });
-      delete S.log[d.id];
-      S.codes.forEach(function (c) {
-        if (c.red) delete c.red[d.id];
-      });
-      S.todo = (S.todo || []).filter(function (x) {
-        return x.acc !== d.id;
-      });
-      if (S.sel === d.id) S.sel = S.accounts[0].id;
+      delAccount(d.id);
       DELC = null;
     }
   } else if (d.cal) {
@@ -4010,6 +4228,7 @@ document.addEventListener("click", function (ev) {
   } else if (d.a === "calgo") {
     var t3 = Math.max(tdOf(), 0);
     if (+d.d > t3 + Math.max(S.ahead, 14)) S.ahead = +d.d - t3;
+    if (+d.d < t3 - 30 - (S.more || 0)) S.more = t3 - +d.d;
     S.tab = "prog";
     OPEN[+d.d] = true;
     SCRT = "day" + d.d;
@@ -4070,6 +4289,7 @@ document.addEventListener("click", function (ev) {
     if (!n2 || n2 < 1) return;
     var t2 = Math.max(tdOf(), 0);
     if (n2 > t2 + Math.max(S.ahead, 14)) S.ahead = n2 - t2;
+    if (n2 < t2 - 30 - (S.more || 0)) S.more = t2 - n2;
     OPEN[n2] = true;
     SCRT = "day" + n2;
   } else if (d.a === "editDay") {
@@ -4279,10 +4499,33 @@ document.addEventListener("click", function (ev) {
       }
     }
     return;
+  } else if (d.a === "copyCodes") {
+    var actC = S.codes.filter(function (c) {
+      return !codeExpired(c);
+    });
+    if (!actC.length) return;
+    var txtC = actC
+      .map(function (c) {
+        return c.code;
+      })
+      .join("\n");
+    try {
+      navigator.clipboard.writeText(txtC).then(
+        function () {
+          toast(TX("Kode aktif disalin"));
+        },
+        function () {
+          toast(TX("Gagal menyalin"), 1);
+        },
+      );
+    } catch (e) {
+      toast(TX("Gagal menyalin"), 1);
+    }
+    return;
   } else if (d.a === "bkcopy") {
     var bt = document.getElementById("bk");
     try {
-      navigator.clipboard.writeText(JSON.stringify(S)).then(
+      navigator.clipboard.writeText(JSON.stringify(backupObj())).then(
         function () {
           toast(TX("Backup disalin"));
         },
@@ -4299,24 +4542,7 @@ document.addEventListener("click", function (ev) {
         toast(TX("Pilih semua lalu salin manual"), 1);
       }
     }
-    return;
-  } else if (d.a === "bkdl") {
-    try {
-      var bl = new Blob([JSON.stringify(S)], { type: "application/json" }),
-        ur = URL.createObjectURL(bl),
-        an = document.createElement("a");
-      an.href = ur;
-      an.download = "sxs-backup-" + gd() + ".json";
-      document.body.appendChild(an);
-      an.click();
-      an.remove();
-      setTimeout(function () {
-        URL.revokeObjectURL(ur);
-      }, 1000);
-      toast(TX("File backup diunduh"));
-    } catch (e) {
-      toast(TX("Gagal mengunduh. Pakai Salin backup."), 1);
-    }
+    markBackup();
     return;
   } else if (d.a === "bkacc") {
     BKACC = d.k;
@@ -4358,12 +4584,15 @@ document.addEventListener("click", function (ev) {
     return;
   } else if (d.a === "sv_json") {
     dlFile(".json");
+    markBackup();
     return;
   } else if (d.a === "sv_txt") {
     dlFile(".txt");
+    markBackup();
     return;
   } else if (d.a === "sv_copy") {
     copyText(JSON.stringify(savePayload()));
+    markBackup();
     return;
   } else if (d.a === "sv_tsv") {
     copyText(tsvText());
@@ -4437,6 +4666,7 @@ document.addEventListener("click", function (ev) {
         toast(TX("Pilih semua lalu salin manual"), 1);
       }
     }
+    markBackup();
     return;
   }
   save();
@@ -4466,26 +4696,6 @@ document.addEventListener("change", function (ev) {
     render();
     return;
   }
-  if (t.id === "bkf") {
-    var f = t.files && t.files[0];
-    if (!f) return;
-    var fr = new FileReader();
-    fr.onload = function () {
-      try {
-        var o = JSON.parse(fr.result),
-          snap0 = JSON.stringify(S),
-          ct2 = importAny(o);
-        UNDOS = snap0;
-        save();
-        render();
-        toast(catMsg(ct2) || TX("Data dipulihkan dari file"), 0, true);
-      } catch (e) {
-        toast(TX("File backup tidak valid."), 1);
-      }
-    };
-    fr.readAsText(f);
-    return;
-  }
   if (t.id === "tdt" || /^qtl_/.test(t.id)) {
     t.dataset.m = t.value ? "1" : "";
     return;
@@ -4493,7 +4703,7 @@ document.addEventListener("change", function (ev) {
   if (d.cv !== undefined) {
     var cvv = pn(t.value);
     if (typeof cvv === "number" && isNaN(cvv)) {
-      toast("Isi angka yang valid, misalnya 1.2K.", 1);
+      toast(TX("Isi angka yang valid, misalnya 1.2K."), 1);
       render();
       return;
     }
@@ -4511,13 +4721,13 @@ document.addEventListener("change", function (ev) {
     if (se2) se2.innerHTML = stageOpts(CLS[t.value], 1);
     return;
   }
-  if (t.id === "tfr") {
-    TFR = t.value;
+  if (t.id === "zoneRegionFilter") {
+    ZF = t.value;
     render();
     return;
   }
-  if (t.id === "tft") {
-    TFT = t.value;
+  if (t.id === "zoneTypeFilter") {
+    ZT = t.value;
     render();
     return;
   }
@@ -4526,7 +4736,12 @@ document.addEventListener("change", function (ev) {
     render();
     return;
   }
-  if (d.todo) {
+  if (d.zoneOpen !== undefined) {
+    S.zoneOpened = S.zoneOpened || {};
+    S.zoneOpened[S.sel] = S.zoneOpened[S.sel] || {};
+    if (t.checked) S.zoneOpened[S.sel][d.zoneOpen] = 1;
+    else delete S.zoneOpened[S.sel][d.zoneOpen];
+  } else if (d.todo) {
     (S.todo || []).forEach(function (x) {
       if (x.id === d.todo) x.done = t.checked;
     });
@@ -4544,6 +4759,34 @@ document.addEventListener("change", function (ev) {
   save();
   render();
 });
+document.addEventListener("input", function (ev) {
+  if (ev.target.id !== "zoneSearch") return;
+  ZQ = ev.target.value;
+  var start = ev.target.selectionStart;
+  render();
+  var input = document.getElementById("zoneSearch");
+  if (input) {
+    input.focus();
+    input.setSelectionRange(start, start);
+  }
+});
+window.addEventListener("storage", function (ev) {
+  if (ev.key !== K) return;
+  try {
+    var n = JSON.parse(ev.newValue || "null");
+    if (!n || !n.accounts) return;
+    S = n;
+    render();
+    toast(TX("Data diperbarui dari tab lain"));
+  } catch (e) {}
+});
+document.addEventListener("keydown", function (ev) {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  var t = ev.target;
+  if (!t || !t.matches || !t.matches("[data-cal],[data-tog],[data-ptog]")) return;
+  ev.preventDefault();
+  t.click();
+});
 setInterval(tick, 30000);
 render();
 
@@ -4560,6 +4803,8 @@ document.addEventListener("keydown", function (ev) {
   else if (/^pe_/.test(id)) sel = '[data-a="savePlan"]';
   else if (/^jb_/.test(id)) sel = '[data-a="addJob2"]';
   else if (/^je_/.test(id)) sel = '[data-a="saveJob"]';
+  else if (id === "jd") sel = '[data-a="jump"]';
+  else if (/^ce_/.test(id)) sel = '[data-a="saveCode"]';
   var b = sel ? document.querySelector(sel) : null;
   if (!b) {
     var n = t.parentElement;

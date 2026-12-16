@@ -198,18 +198,82 @@ textarea {
   color: var(--tx);
   border-color: var(--ln);
 }
-.x {
-  border: 0;
-  background: none;
-  color: var(--mu);
-  cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-  padding: 2px 6px;
-}
 .empty {
   padding: 14px 0;
   color: var(--mu);
+}
+.zone-progress {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--sf);
+}
+.zone-progress progress,
+.zone-region-progress progress {
+  width: 100%;
+  accent-color: var(--ok);
+}
+.zone-filters input[type="search"] {
+  flex: 1 1 220px;
+}
+.zone-regions {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--sf);
+}
+.zone-region-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 10px;
+  padding: 5px 0;
+}
+.zone-region-progress progress {
+  grid-column: 1 / -1;
+}
+.zone-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.zone-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  background: var(--sf);
+}
+.zone-row.opened {
+  border-color: var(--ok);
+}
+.zone-check {
+  padding-top: 2px;
+}
+.zone-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+.zone-info {
+  flex: 1;
+  min-width: 0;
+}
+.zone-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.zone-meta {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 .ms.stam {
   border-color: var(--wa);
@@ -439,10 +503,6 @@ textarea {
   .cd {
     min-height: 56px;
   }
-}
-.pf {
-  color: var(--mu);
-  font-style: italic;
 }
 .cdc {
   font:
@@ -764,8 +824,15 @@ details > summary {
   line-height: 1;
   cursor: pointer;
 }
+.hbtn.o {
+  background: var(--sf);
+  color: var(--tx);
+  border-color: var(--ln);
+}
 .hbtn:focus-visible,
-.intro .btn:focus-visible {
+.intro .btn:focus-visible,
+.cd:focus-visible,
+.dh[role="button"]:focus-visible {
   outline: 2px solid var(--tx);
   outline-offset: 2px;
 }

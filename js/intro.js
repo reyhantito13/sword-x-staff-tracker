@@ -79,12 +79,12 @@
           "</ul>",
       },
       {
-        t: "To-do dan Gift Code",
+        t: "Checklist Area dan Gift Code",
         tab: "todo",
         b:
           "<ul>" +
-          "<li><b>To-do</b> adalah daftar tugas per akun. Beri region dan tool (Power, Vine, Key, Drill), lalu centang jika selesai.</li>" +
-          "<li><b>Gift Code</b> menyimpan daftar kode. Centang akun yang sudah meredeem, salin kode dengan <b>⧉</b>. Kode otomatis pindah ke Kedaluwarsa setelah tanggalnya lewat.</li>" +
+          "<li><b>Area Dibuka</b> menampilkan daftar area, region, jenis akses, level, syarat membuka, dan hadiah patung. Centang checklist saat area berhasil dibuka; progres disimpan per akun.</li>" +
+          "<li><b>Gift Code</b> menyimpan daftar kode. Salin satu kode dengan <b>⧉</b>, atau salin semua kode aktif sekaligus. Kode otomatis pindah ke Kedaluwarsa setelah tanggalnya lewat.</li>" +
           "</ul>",
       },
       {
@@ -143,12 +143,12 @@
           "</ul>",
       },
       {
-        t: "To-do and Gift Codes",
+        t: "Opened Area Checklist and Gift Codes",
         tab: "todo",
         b:
           "<ul>" +
-          "<li><b>To-do</b> is a per-account task list. Assign a region and a tool (Power, Vine, Key, Drill), then tick it off when done.</li>" +
-          "<li><b>Gift Code</b> keeps your code list. Tick the accounts that redeemed each code and copy a code with <b>⧉</b>. Codes move to Expired automatically after their date passes.</li>" +
+          "<li><b>Opened Areas</b> lists each area, region, access type, level, unlock requirement, and statue reward. Check an area once it is unlocked; progress is saved per account.</li>" +
+          "<li><b>Gift Code</b> keeps your code list. Copy one code with <b>⧉</b>, or copy all active codes at once. Codes move to Expired automatically after their date passes.</li>" +
           "</ul>",
       },
       {

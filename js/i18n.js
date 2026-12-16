@@ -228,8 +228,6 @@ var EN = {
   kurang: "short by",
   Tampilan: "Display",
   "Tampilkan strategi stamina GTH di kartu hari": "Show the GTH stamina strategy on day cards",
-  "Data tersimpan di browser ini. Salin teks di bawah untuk backup, atau tempel backup lalu tekan Muat untuk memulihkan.":
-    "Data is stored in this browser. Copy the text below to back up, or paste a backup and press Load to restore.",
   "Muat dari teks": "Load from text",
   "Salin backup": "Copy backup",
   "Atau muat dari file backup (.json / .txt)": "Or load from a backup file (.json / .txt)",
@@ -352,15 +350,49 @@ var EN = {
   "Gagal menyalin": "Failed to copy",
   "Backup disalin": "Backup copied",
   "Pilih semua lalu salin manual": "Select all, then copy manually",
-  "File backup diunduh": "Backup file downloaded",
-  "Gagal mengunduh. Pakai Salin backup.": "Download failed. Use Copy backup.",
   "Teks backup tidak valid.": "Invalid backup text.",
-  "Data dipulihkan dari file": "Data restored from file",
-  "File backup tidak valid.": "Invalid backup file.",
   "Currency tersimpan": "Currency saved",
   "Akun 1": "Account 1",
   "Data disimpan di local storage browser ini, sehingga tidak ikut berpindah antar perangkat atau browser.":
     "Data is stored in this browser's local storage, so it does not sync across devices or browsers.",
+  "Isi angka yang valid, misalnya 1.2K.": "Enter a valid number, e.g. 1.2K.",
+  "Isi level yang valid.": "Enter a valid Level.",
+  "Tampilkan lebih": "Show more",
+  hari: "days",
+  "Hapus semua yang selesai": "Clear all done",
+  "To-do selesai dihapus": "Done to-dos deleted",
+  "Tema terang": "Light theme",
+  "Tema gelap": "Dark theme",
+  "Anda belum pernah membuat backup. Semua data hanya tersimpan di browser ini.":
+    "You have never made a backup. All data is stored only in this browser.",
+  "Backup terakhir: ": "Last backup: ",
+  " lalu). Buat backup lagi agar data aman.": " ago). Make a new backup to keep your data safe.",
+  "Data hanya tersimpan di browser ini. Belum ada backup terbaru.":
+    "Data is stored only in this browser. No recent backup yet.",
+  "Buat backup": "Make a backup",
+  "Day 1 berubah; catatan harian digeser mengikuti tanggal.": "Day 1 changed; daily records shifted to follow the dates.",
+  "Data diperbarui dari tab lain": "Data updated from another tab",
+  "Daftar kode aktif dan kedaluwarsa. Salin satu kode dengan ⧉, atau salin semua kode aktif sekaligus.":
+    "List of active and expired codes. Copy one code with ⧉, or copy all active codes at once.",
+  "Salin semua kode aktif": "Copy all active codes",
+  "Kode aktif disalin": "Active codes copied",
+  "Area Dibuka": "Opened Areas",
+  "Centang area yang sudah berhasil dibuka. Progres tersimpan per akun di browser ini.":
+    "Check areas you have opened. Progress is saved per account in this browser.",
+  "area dibuka": "areas opened",
+  "Progres area dibuka": "Opened area progress",
+  "Semua jenis akses": "All access types",
+  "Cari nama area, syarat, atau hadiah": "Search area, requirement, or reward",
+  "Progres tiap region": "Progress by region",
+  "progres area": "area progress",
+  "Tandai area belum dibuka": "Mark area as not opened",
+  "Tandai area sudah dibuka": "Mark area as opened",
+  Dibuka: "Opened",
+  "Belum dibuka": "Not opened",
+  Level: "Level",
+  "Syarat buka": "Unlock requirement",
+  "Hadiah patung": "Statue reward",
+  "Tidak ada area yang cocok dengan filter.": "No areas match these filters.",
 };
 function TX(s) {
   if (LANG !== "en") return s;
@@ -397,6 +429,7 @@ function langUI() {
   document.documentElement.lang = LANG;
   [].forEach.call(document.querySelectorAll("[data-lang]"), function (b) {
     b.className = b.dataset.lang === LANG ? "on" : "";
+    b.setAttribute("aria-pressed", b.dataset.lang === LANG ? "true" : "false");
   });
   var note = document.getElementById("lsnote");
   if (note)
