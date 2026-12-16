@@ -41,9 +41,8 @@ function fmtIn(n) {
   return Math.round(pn(fmt(n))) !== n ? String(n) : fmt(n);
 }
 function def() {
-  // Shift the sample timeline and leave its latest record a week in the past.
   var accountId = "demo",
-    created = addD(gd(), 1 - DEMO_ACCOUNT_DATA.records.length - 7),
+    created = "2026-11-06",
     demoLog = {},
     openedZones = {},
     logs = {},
