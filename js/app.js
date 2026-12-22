@@ -959,6 +959,8 @@ function seasonCompareHtml(a, td) {
       "</td><td>" +
       esc(firstLast("baseCp")) +
       "</td><td>" +
+      esc(finalValue("lv")) +
+      "</td><td>" +
       esc(finalValue("cp")) +
       "</td><td>" +
       esc(firstLast("dw")) +
@@ -971,6 +973,8 @@ function seasonCompareHtml(a, td) {
     " (" +
     seasons.length +
     ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>' +
+    TX("Final Level") +
+    '</th><th>' +
     TX("Final CP") +
     '</th><th>Dawnium</th></tr></thead><tbody>' +
     rows.join("") +
@@ -979,20 +983,23 @@ function seasonCompareHtml(a, td) {
 }
 function seasonStartsHtml(a) {
   var seasons = (S.plan || []).filter(function (p) {
-    return p.type === "season";
+    var m = /Season\s*(\d+)/i.exec(p.name || "");
+    return p.type === "season" && (parseInt(m && m[1], 10) || 0) >= 2;
   }).sort(function (x, y) { return x.day - y.day; });
   if (!seasons.length) return "";
   S.seasonStarts = S.seasonStarts || {};
   S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
   return '<details class="zone-regions"><summary>' + TX("Base Level & CP saat awal season") +
-    '</summary><div class="form">' + seasons.map(function (s) {
+    '</summary><p class="mu">' + TX("Base Level & CP adalah nilai karakter saat season baru dimulai, digunakan sebagai titik awal progression setelah reset. Seasonal power dimulai dari Season 1, jadi field ini tersedia mulai Season 2.") +
+    '</p><div class="form">' + seasons.map(function (s) {
       var st = S.seasonStarts[a.id][s.id] || {};
       return '<div class="box" style="flex:1 1 220px"><b>' + esc(s.name) + '</b><div class="in3">' +
         '<label>Base Level<input data-season-start="' + esc(s.id) + '" data-season-field="lv" value="' +
         (st.lv == null ? "" : esc(st.lv)) + '" inputmode="numeric"></label>' +
         '<label>Base CP<input data-season-start="' + esc(s.id) + '" data-season-field="cp" value="' +
         (st.cp == null ? "" : fmtIn(st.cp)) + '" inputmode="decimal"></label></div></div>';
-    }).join("") + "</div></details>";
+    }).join("") + "</div><p class=\"mu\">" + TX("Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Perbandingan antar season.") +
+    "</p></details>";
 }
 function xpState(a) {
   var lv = last(a.id, "lv") || 1;

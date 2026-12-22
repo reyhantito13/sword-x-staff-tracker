@@ -464,6 +464,11 @@ var EN = {
   "Perbandingan antar season": "Season comparison",
   "10 level berikutnya": "Next 10 levels",
   "Base Level & CP saat awal season": "Base Level & CP at season start",
+  "Final Level": "Final Level",
+  "Base Level & CP adalah nilai karakter saat season baru dimulai, digunakan sebagai titik awal progression setelah reset. Seasonal power dimulai dari Season 1, jadi field ini tersedia mulai Season 2.":
+    "Base Level & CP are your character values at the start of a new season and are used as the progression starting point after reset. Seasonal power starts at Season 1, so these fields are available from Season 2 onward.",
+  "Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Perbandingan antar season.":
+    "Final Level & CP are fetched automatically from the latest record within each season and shown in the Season comparison table.",
   "Semua season": "All seasons",
   "dibanding awal season": "compared with season start",
   "Tampilan semua akun": "All accounts display",
