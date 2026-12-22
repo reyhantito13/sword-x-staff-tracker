@@ -608,8 +608,39 @@ function eff(a, d, f) {
   return null;
 }
 function progressionCp(a, d) {
-  var cp = d != null ? eff(a, d, "cp") : last(a, "cp"),
-    baseCp = d != null ? eff(a, d, "baseCp") : last(a, "baseCp");
+  var baseCp = d != null ? eff(a, d, "baseCp") : last(a, "baseCp"),
+    cp = d != null ? eff(a, d, "cp") : last(a, "cp");
+  if (d != null) {
+    var seasons = (S.plan || [])
+        .filter(function (p) {
+          return p.type === "season" && p.day <= d;
+        })
+        .sort(function (x, y) {
+          return y.day - x.day;
+        }),
+      season = seasons[0];
+    if (season) {
+      var l = S.log[a] || {},
+        seasonCp = null;
+      Object.keys(l)
+        .map(Number)
+        .filter(function (day) {
+          return day >= season.day && day <= d;
+        })
+        .sort(function (x, y) {
+          return y - x;
+        })
+        .some(function (day) {
+          var v = l[day].cp;
+          if (v != null && v !== "") {
+            seasonCp = v;
+            return true;
+          }
+          return false;
+        });
+      cp = seasonCp;
+    }
+  }
   if (cp == null) return baseCp;
   if (baseCp != null) return Math.max(cp, baseCp);
   return cp;
@@ -861,6 +892,23 @@ function seasonCompareHtml(a, td) {
         f2 = f === "lv" ? vals[vals.length - 1] : fmt(vals[vals.length - 1]);
       return vals.length === 1 || f1 === f2 ? String(f1) : f1 + " → " + f2;
     }
+    function finalValue(f) {
+      var val = null;
+      inRange
+        .slice()
+        .sort(function (x, y) {
+          return y - x;
+        })
+        .some(function (d) {
+          var v = logs[d][f];
+          if (v != null && v !== "") {
+            val = v;
+            return true;
+          }
+          return false;
+        });
+      return val == null ? "-" : f === "lv" ? String(val) : fmt(val);
+    }
     return (
       "<tr><td style=\"text-align:left\"><b>" +
       esc(s.name) +
@@ -877,6 +925,8 @@ function seasonCompareHtml(a, td) {
       "</td><td>" +
       esc(firstLast("baseCp")) +
       "</td><td>" +
+      esc(finalValue("cp")) +
+      "</td><td>" +
       esc(firstLast("dw")) +
       "</td></tr>"
     );
@@ -886,7 +936,9 @@ function seasonCompareHtml(a, td) {
     TX("Perbandingan antar season") +
     " (" +
     seasons.length +
-    ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>Dawnium</th></tr></thead><tbody>' +
+    ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>' +
+    TX("Final CP") +
+    '</th><th>Dawnium</th></tr></thead><tbody>' +
     rows.join("") +
     "</tbody></table></div></details>"
   );
@@ -1303,7 +1355,7 @@ function vProg() {
     '</b><span class="mu">' +
     TX("Level terakhir") +
     '</span></div><div class="st"><b>' +
-    (fmt(progressionCp(a.id)) || "-") +
+    (fmt(progressionCp(a.id, td >= 1 ? td : 1)) || "-") +
     '</b><span class="mu">' +
     TX("CP terakhir") +
     '</span></div><div class="st"><b>' +
@@ -1702,7 +1754,7 @@ function vSetup() {
             '</b><span class="mu">' +
             TX("Level terakhir") +
             '</span></div><div class="st"><b>' +
-            (fmt(progressionCp(a.id)) || "-") +
+            (fmt(progressionCp(a.id, td >= 1 ? td : 1)) || "-") +
             '</b><span class="mu">' +
             TX("CP terakhir") +
             '</span></div><div class="st"><b>' +

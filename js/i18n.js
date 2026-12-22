@@ -464,6 +464,7 @@ var EN = {
   "Perbandingan antar season": "Season comparison",
   "Base CP (Permanent) terakhir: ": "Latest Base CP (Permanent): ",
   "Base CP (Permanent, opsional saat awal/akhir season)": "Base CP (Permanent, optional at season start/end)",
+  "Final CP": "Final CP",
   "Hitung sisa Normal XP dan Season XP menuju target level, estimasi waktu dari Bed XP/jam, serta sinkronisasi Character Points.":
     "Calculate remaining Normal XP and Season XP to your target level, time estimate from Bed XP/hour, and Character Points sync.",
   "Level saat ini": "Your level",
