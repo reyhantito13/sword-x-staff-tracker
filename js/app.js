@@ -539,6 +539,7 @@ function tabs() {
     ["all", TX("Semua akun")],
     ["prog", TX("Progres")],
     ["xp", "XP Counter"],
+    ["primo", "Primostar"],
     ["cal", TX("Kalender")],
     ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
@@ -1022,6 +1023,142 @@ function vXp() {
     '<div id="xp_res">' +
     xpSummaryHtml(a, st) +
     "</div>"
+  );
+}
+function primoDaysLeftDefault(a) {
+  var td = diff(a.created, gd()) + 1,
+    cs = S.plan.filter(function (p) {
+      return p.type === "season" && p.day <= td && (p.end >= p.day ? td <= p.end : td === p.day);
+    })[0];
+  return cs && cs.end >= td ? cs.end - td : 14;
+}
+function primoState(a) {
+  var xs = xpState(a);
+  S.primo = S.primo || {};
+  if (!S.primo[a.id]) {
+    S.primo[a.id] = {
+      charLv: xs.curLv,
+      gearLv: 0,
+      skillsLv: 0,
+      relicsLv: 0,
+      fantomonLv: 0,
+      cartPtsDay: 0,
+      bagPts: 0,
+      dailyBuyPts: 0,
+      daysLeft: primoDaysLeftDefault(a),
+      targetPrimo: 1000,
+    };
+  }
+  return S.primo[a.id];
+}
+function vPrimo() {
+  var a = acc(),
+    xs = xpState(a),
+    st = primoState(a),
+    res = calcPrimostarPlan(st, xs),
+    w = PRIMOSTAR_CFG.weights;
+  return (
+    "<h2>Primostar Planner · " +
+    esc(a.name) +
+    '</h2><p class="mu">' +
+    TX("Proyeksi Season Score dan Primostar saat reset season (berdasarkan Levels, Bed & Cart, Bag, dan Daily Buys).") +
+    "</p>" +
+    '<div class="stats">' +
+    '<div class="st"><b>' +
+    res.currentPoints.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Poin saat ini") +
+    " (" +
+    res.currentPrimostars +
+    ' Primostar)</span></div>' +
+    '<div class="st"><b>' +
+    res.projectedPoints.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Proyeksi akhir season") +
+    '</span></div>' +
+    '<div class="st"><b>' +
+    res.projectedPrimostars.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Proyeksi Primostar") +
+    '</span></div>' +
+    '<div class="st"><b>' +
+    (res.pointGap === 0 ? "0" : res.pointGap.toLocaleString(LOC())) +
+    '</b><span class="mu">' +
+    (res.pointGap === 0
+      ? TX("Target tercapai")
+      : TX("Sisa poin ke target") + " (" + res.dailyGap + "/" + TX("hari") + ")") +
+    "</span></div></div>" +
+    '<div class="box" style="padding:10px 12px;margin-top:10px"><b>' +
+    TX("1. Levels (Season Score)") +
+    '</b><div class="form" style="margin-top:6px">' +
+    '<label class="fl" style="flex:1 1 110px"><span>Character (' +
+    w.char +
+    'pt)</span><input id="pm_charLv" type="number" min="0" value="' +
+    esc(st.charLv) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 110px"><span>Gear (' +
+    w.gear +
+    'pt)</span><input id="pm_gearLv" type="number" min="0" value="' +
+    esc(st.gearLv) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 110px"><span>Skills (' +
+    w.skills +
+    'pt)</span><input id="pm_skillsLv" type="number" min="0" value="' +
+    esc(st.skillsLv) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 110px"><span>Relics (' +
+    w.relics +
+    'pt)</span><input id="pm_relicsLv" type="number" min="0" value="' +
+    esc(st.relicsLv) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 110px"><span>Fantomon (' +
+    w.fantomon +
+    'pt)</span><input id="pm_fantomonLv" type="number" min="0" value="' +
+    esc(st.fantomonLv) +
+    '"></label></div>' +
+    '<p class="mu" style="margin:0">' +
+    TX("XP bar % diambil otomatis dari tab XP Counter: ") +
+    "<b>" +
+    esc(xs.xpPct) +
+    "%</b></p></div>" +
+    '<div class="box" style="padding:10px 12px;margin-top:10px"><b>' +
+    TX("2. Bed & Cart, Your Bag, & Daily Buys") +
+    '</b><div class="form" style="margin-top:6px">' +
+    '<label class="fl" style="flex:1 1 120px"><span>' +
+    TX("Sisa hari season") +
+    '</span><input id="pm_daysLeft" type="number" min="0" value="' +
+    esc(st.daysLeft) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 140px"><span>' +
+    TX("Cart (poin/hari)") +
+    '</span><input id="pm_cartPtsDay" type="number" min="0" value="' +
+    esc(st.cartPtsDay) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 140px"><span>' +
+    TX("Your bag (total poin)") +
+    '</span><input id="pm_bagPts" type="number" min="0" value="' +
+    esc(st.bagPts) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 140px"><span>' +
+    TX("Daily buys (poin/hari)") +
+    '</span><input id="pm_dailyBuyPts" type="number" min="0" value="' +
+    esc(st.dailyBuyPts) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 140px"><span>' +
+    TX("Target Primostar") +
+    '</span><input id="pm_targetPrimo" type="number" min="200" value="' +
+    esc(st.targetPrimo) +
+    '"></label></div>' +
+    '<p class="mu" style="margin:0">' +
+    TX("Tambahan proyeksi: Bed +") +
+    res.bedCharPoints +
+    " pt · Cart +" +
+    res.cartPoints +
+    " pt · Bag +" +
+    res.bagPoints +
+    " pt · Daily +" +
+    res.dailyBuyPoints +
+    " pt</p></div>"
   );
 }
 function vProg() {
@@ -4968,6 +5105,7 @@ function render() {
       setup: vSetup,
       prog: vProg,
       xp: vXp,
+      primo: vPrimo,
       todo: vTodo,
       codes: vCodes,
       plan: vPlan,
@@ -5828,6 +5966,15 @@ document.addEventListener("change", function (ev) {
     else if (t.id === "xp_bed") xs.bedXpHr = Math.max(0, pn(t.value) || 0);
     else if (t.id === "xp_custom") xs.customNextXp = Math.max(0, pn(t.value) || 0);
     else if (t.id === "xp_useExact") xs.useExact = t.checked;
+    save();
+    render();
+    return;
+  }
+  if (/^pm_/.test(t.id)) {
+    var pa = acc(),
+      ps = primoState(pa),
+      pf = t.id.slice(3);
+    ps[pf] = Math.max(0, +t.value || 0);
     save();
     render();
     return;

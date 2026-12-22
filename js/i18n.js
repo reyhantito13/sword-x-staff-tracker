@@ -504,6 +504,22 @@ var EN = {
   "Belum ada data di cloud untuk Sync ID ini.": "No cloud data found for this Sync ID.",
   "Data akun dipulihkan dari cloud": "Account data restored from cloud",
   "Gagal mengunduh dari cloud": "Failed to download from cloud",
+  "Proyeksi Season Score dan Primostar saat reset season (berdasarkan Levels, Bed & Cart, Bag, dan Daily Buys).":
+    "Project Season Score and Primostars at season reset (based on Levels, Bed & Cart, Bag, and Daily Buys).",
+  "Poin saat ini": "Current points",
+  "Proyeksi akhir season": "Projected season score",
+  "Proyeksi Primostar": "Projected Primostars",
+  "Target tercapai": "Target reached",
+  "Sisa poin ke target": "Points to target",
+  "1. Levels (Season Score)": "1. Levels (Season Score)",
+  "XP bar % diambil otomatis dari tab XP Counter: ": "XP bar % is synced from the XP Counter tab: ",
+  "2. Bed & Cart, Your Bag, & Daily Buys": "2. Bed & Cart, Your Bag, & Daily Buys",
+  "Sisa hari season": "Season days left",
+  "Cart (poin/hari)": "Cart (pts/day)",
+  "Your bag (total poin)": "Your bag (total pts)",
+  "Daily buys (poin/hari)": "Daily buys (pts/day)",
+  "Target Primostar": "Target Primostars",
+  "Tambahan proyeksi: Bed +": "Projected additions: Bed +",
 };
 function TX(s) {
   if (LANG !== "en") return s;
