@@ -464,6 +464,25 @@ var EN = {
   "Perbandingan antar season": "Season comparison",
   "Base CP (Permanent) terakhir: ": "Latest Base CP (Permanent): ",
   "Base CP (Permanent, opsional saat awal/akhir season)": "Base CP (Permanent, optional at season start/end)",
+  "Hitung sisa Normal XP dan Season XP menuju target level, estimasi waktu dari Bed XP/jam, serta sinkronisasi Character Points.":
+    "Calculate remaining Normal XP and Season XP to your target level, time estimate from Bed XP/hour, and Character Points sync.",
+  "Level saat ini": "Your level",
+  "Target level": "Target level",
+  "XP di bar saat ini": "XP already in the bar",
+  jam: "hour",
+  "Pakai angka XP persis": "Use exact XP",
+  "Override XP level berikutnya (opsional)": "Next level XP override (optional)",
+  otomatis: "auto",
+  "Character points mengikuti XP bar %. Mengubah salah satu akan memperbarui yang lain.":
+    "Character points include the XP bar. Enter either value and the other updates.",
+  "Normal XP dibutuhkan": "Normal XP to go",
+  "Season XP dibutuhkan": "Season XP to go",
+  "Target kenaikan level": "Levels",
+  "Cap, lalu Season Lv s/d ": "Cap, then Season Lv to ",
+  "XP untuk level berikutnya": "XP for next level",
+  "Waktu ke level berikutnya": "Time to next level",
+  "Waktu ke target level": "Time to target level",
+  "Perkiraan tercapai: ": "Estimated arrival: ",
 };
 function TX(s) {
   if (LANG !== "en") return s;

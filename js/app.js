@@ -537,6 +537,7 @@ function tabs() {
   var T = [
     ["all", TX("Semua akun")],
     ["prog", TX("Progres")],
+    ["xp", "XP Counter"],
     ["cal", TX("Kalender")],
     ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
@@ -875,6 +876,151 @@ function seasonCompareHtml(a, td) {
     ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>Dawnium</th></tr></thead><tbody>' +
     rows.join("") +
     "</tbody></table></div></details>"
+  );
+}
+function xpState(a) {
+  var lv = last(a.id, "lv") || 1;
+  S.xp = S.xp || {};
+  if (!S.xp[a.id]) {
+    S.xp[a.id] = {
+      season: "s2",
+      curLv: lv,
+      targetLv: lv + 10,
+      xpPct: 0,
+      exactXp: 0,
+      useExact: false,
+      bedXpHr: 0,
+      charPts: lv * 100,
+      customNextXp: 0,
+    };
+  }
+  return S.xp[a.id];
+}
+function fmtHours(h) {
+  if (h == null || !isFinite(h)) return "-";
+  var totalMin = Math.max(0, Math.round(h * 60)),
+    days = Math.floor(totalMin / 1440),
+    hrs = Math.floor((totalMin % 1440) / 60),
+    mins = totalMin % 60,
+    parts = [];
+  if (days) parts.push(Dn(days));
+  if (hrs || days) parts.push(hrs + TX(" j "));
+  parts.push(mins + " m");
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+function xpSummaryHtml(a, st) {
+  var res = calcXpPlan(st),
+    today = gd(),
+    srvDay = diff(a.created, today) + 1,
+    etaNext = res.hoursToNext != null ? fmtHours(res.hoursToNext) : "-",
+    etaTarget = res.hoursToTarget != null ? fmtHours(res.hoursToTarget) : "-",
+    etaDate =
+      res.hoursToTarget != null
+        ? addD(today, Math.ceil(res.hoursToTarget / 24)) +
+          " (Day " +
+          (srvDay + Math.ceil(res.hoursToTarget / 24)) +
+          ")"
+        : "";
+  return (
+    '<div class="stats" style="margin-top:10px">' +
+    '<div class="st"><b>' +
+    res.normalXp.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Normal XP dibutuhkan") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    res.seasonXp.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Season XP dibutuhkan") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    res.levels +
+    '</b><span class="mu">' +
+    TX("Target kenaikan level") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    res.season.cap +
+    '</b><span class="mu">' +
+    TX("Cap, lalu Season Lv s/d ") +
+    res.season.max +
+    "</span></div></div>" +
+    '<div class="box" style="padding:10px 12px;margin-top:10px">' +
+    '<div class="in3 sv">' +
+    '<div class="st"><b>' +
+    res.nextTotal.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("XP untuk level berikutnya") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    esc(etaNext) +
+    '</b><span class="mu">' +
+    TX("Waktu ke level berikutnya") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    esc(etaTarget) +
+    '</b><span class="mu">' +
+    TX("Waktu ke target level") +
+    "</span></div></div>" +
+    (etaDate
+      ? '<p class="mu" style="margin:6px 0 0">' + TX("Perkiraan tercapai: ") + "<b>" + esc(etaDate) + "</b></p>"
+      : "") +
+    "</div>"
+  );
+}
+function vXp() {
+  var a = acc(),
+    st = xpState(a);
+  return (
+    "<h2>XP Counter · " +
+    esc(a.name) +
+    '</h2><p class="mu">' +
+    TX(
+      "Hitung sisa Normal XP dan Season XP menuju target level, estimasi waktu dari Bed XP/jam, serta sinkronisasi Character Points.",
+    ) +
+    '</p><div class="box" style="padding:10px 12px">' +
+    '<div class="form"><label class="fl" style="flex:1 1 200px"><span>Season</span><select id="xp_season">' +
+    XP_SEASONS.map(function (s) {
+      return '<option value="' + s.id + '"' + (st.season === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>";
+    }).join("") +
+    '</select></label><label class="fl" style="flex:1 1 110px"><span>' +
+    TX("Level saat ini") +
+    '</span><input id="xp_cur" type="number" min="1" value="' +
+    esc(st.curLv) +
+    '"></label><label class="fl" style="flex:1 1 110px"><span>' +
+    TX("Target level") +
+    '</span><input id="xp_tgt" type="number" min="1" value="' +
+    esc(st.targetLv) +
+    '"></label></div>' +
+    '<div class="form"><label class="fl" style="flex:1 1 140px"><span>' +
+    (st.useExact ? TX("XP di bar saat ini") : "XP bar %") +
+    '</span><input id="' +
+    (st.useExact ? "xp_exact" : "xp_pct") +
+    '" value="' +
+    esc(st.useExact ? st.exactXp : st.xpPct) +
+    '" inputmode="decimal"></label><label class="fl" style="flex:1 1 140px"><span>Character points</span><input id="xp_pts" type="number" min="0" value="' +
+    esc(st.charPts) +
+    '"></label><label class="fl" style="flex:1 1 150px"><span>Bed XP / ' +
+    TX("jam") +
+    '</span><input id="xp_bed" value="' +
+    esc(fmtIn(st.bedXpHr || "")) +
+    '" inputmode="decimal" placeholder="mis. 65.5K"></label></div>' +
+    '<div class="form" style="align-items:center"><label class="zone-toggle"><input type="checkbox" id="xp_useExact"' +
+    (st.useExact ? " checked" : "") +
+    "><span>" +
+    TX("Pakai angka XP persis") +
+    '</span></label><span style="flex:1"></span><label class="fl" style="flex:0 1 200px"><span>' +
+    TX("Override XP level berikutnya (opsional)") +
+    '</span><input id="xp_custom" value="' +
+    esc(st.customNextXp ? fmtIn(st.customNextXp) : "") +
+    '" inputmode="decimal" placeholder="' +
+    TX("otomatis") +
+    '"></label></div>' +
+    '<p class="mu" style="margin:2px 0 0">' +
+    TX("Character points mengikuti XP bar %. Mengubah salah satu akan memperbarui yang lain.") +
+    "</p></div>" +
+    '<div id="xp_res">' +
+    xpSummaryHtml(a, st) +
+    "</div>"
   );
 }
 function vProg() {
@@ -4820,6 +4966,7 @@ function render() {
       cal: vCal,
       setup: vSetup,
       prog: vProg,
+      xp: vXp,
       todo: vTodo,
       codes: vCodes,
       plan: vPlan,
@@ -5658,6 +5805,29 @@ document.addEventListener("change", function (ev) {
   }
   if (t.id === "pq") {
     PQ = t.value.trim().toLowerCase();
+    render();
+    return;
+  }
+  if (/^xp_/.test(t.id)) {
+    var xa = acc(),
+      xs = xpState(xa);
+    if (t.id === "xp_season") xs.season = t.value;
+    else if (t.id === "xp_cur") {
+      xs.curLv = Math.max(1, +t.value || 1);
+      if (xs.targetLv < xs.curLv) xs.targetLv = xs.curLv;
+      xs.charPts = Math.round(xs.curLv * 100 + xs.xpPct);
+    } else if (t.id === "xp_tgt") xs.targetLv = Math.max(xs.curLv, +t.value || xs.curLv);
+    else if (t.id === "xp_pct") {
+      xs.xpPct = Math.max(0, Math.min(99.9, +t.value || 0));
+      xs.charPts = Math.round(xs.curLv * 100 + xs.xpPct);
+    } else if (t.id === "xp_pts") {
+      xs.charPts = Math.max(0, Math.round(+t.value || 0));
+      xs.xpPct = Math.max(0, Math.min(99.9, xs.charPts - xs.curLv * 100));
+    } else if (t.id === "xp_exact") xs.exactXp = Math.max(0, pn(t.value) || 0);
+    else if (t.id === "xp_bed") xs.bedXpHr = Math.max(0, pn(t.value) || 0);
+    else if (t.id === "xp_custom") xs.customNextXp = Math.max(0, pn(t.value) || 0);
+    else if (t.id === "xp_useExact") xs.useExact = t.checked;
+    save();
     render();
     return;
   }
