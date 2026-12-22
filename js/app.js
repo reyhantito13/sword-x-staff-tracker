@@ -4083,8 +4083,8 @@ function zoneMatchesFilters(z, opened, ctx) {
   var isOpen = !!opened[z.id],
     c = ctx || zoneFilterCtx(acc()),
     haystack = [z.name, z.region, z.type, z.level, z.unlock, z.reward].join(" ").toLowerCase();
+  if (c.openRegions.indexOf(z.region) < 0) return false;
   if (ZLV && (c.lv == null || (z.level != null && z.level > c.lv))) return false;
-  if (ZREG && c.openRegions.indexOf(z.region) < 0) return false;
   return (
     (!ZF || z.region === ZF) &&
     (!ZT || (ZT === "Element Gate" ? ELEMENT_GATE_TYPES.indexOf(z.type) >= 0 : z.type === ZT)) &&
@@ -4159,29 +4159,29 @@ function vTodo() {
   var a = acc(),
     zones = ZONES || [],
     opened = (S.zoneOpened || {})[a.id] || {},
-    regions = [],
+    ctx = zoneFilterCtx(a),
+    regions = ctx.openRegions.length ? [ctx.openRegions[ctx.openRegions.length - 1]] : [],
     types = [],
-    seenRegions = {},
     seenTypes = {};
   zones.forEach(function (z) {
-    if (!seenRegions[z.region]) {
-      seenRegions[z.region] = true;
-      regions.push(z.region);
-    }
+    if (regions.indexOf(z.region) < 0) return;
     var filterType = ELEMENT_GATE_TYPES.indexOf(z.type) >= 0 ? "Element Gate" : z.type;
     if (!seenTypes[filterType]) {
       seenTypes[filterType] = true;
       types.push(filterType);
     }
   });
-  var ctx = zoneFilterCtx(a),
-    openedN = zones.filter(function (z) {
+  if (ZF && regions.indexOf(ZF) < 0) ZF = "";
+  var openZones = zones.filter(function (z) {
+      return regions.indexOf(z.region) >= 0;
+    }),
+    openedN = openZones.filter(function (z) {
       return !!opened[z.id];
     }).length,
-    filtered = zones.filter(function (z) {
+    filtered = openZones.filter(function (z) {
       return zoneMatchesFilters(z, opened, ctx);
     }),
-    rewards = zoneRewardSummary(zones, opened);
+    rewards = zoneRewardSummary(openZones, opened);
   var h =
     "<h2>" +
     TX("Area Dibuka") +
@@ -4192,11 +4192,11 @@ function vTodo() {
     '</p><div class="zone-progress"><div><b>' +
     openedN +
     " / " +
-    zones.length +
+    openZones.length +
     "</b> " +
     TX("area dibuka") +
     '</div><progress max="' +
-    zones.length +
+    openZones.length +
     '" value="' +
     openedN +
     '" aria-label="' +
@@ -4226,13 +4226,7 @@ function vTodo() {
     "><span>" +
     TX("Level cukup") +
     (ctx.lv != null ? " (Lv " + ctx.lv + ")" : " (" + TX("Level belum diisi") + ")") +
-    '</span></label><label class="zone-toggle"><input type="checkbox" id="zoneOpenRegionFilter"' +
-    (ZREG ? " checked" : "") +
-    "><span>" +
-    TX("Region terbuka") +
-    " (" +
-    ctx.openRegions.length +
-    ")</span></label></div>";
+    "</span></label></div>";
   if (filtered.length) {
     h += '<div class="form zone-actions">';
     if (ZO !== "opened")
@@ -4243,7 +4237,7 @@ function vTodo() {
   }
   h += '<details class="zone-regions"><summary>' + TX("Progres tiap region") + "</summary>";
   regions.forEach(function (region) {
-    var regionZones = zones.filter(function (z) {
+    var regionZones = openZones.filter(function (z) {
         return z.region === region;
       }),
       regionOpened = regionZones.filter(function (z) {
