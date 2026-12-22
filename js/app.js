@@ -4160,7 +4160,7 @@ function vTodo() {
     zones = ZONES || [],
     opened = (S.zoneOpened || {})[a.id] || {},
     ctx = zoneFilterCtx(a),
-    regions = ctx.openRegions.length ? [ctx.openRegions[ctx.openRegions.length - 1]] : [],
+    regions = ctx.openRegions.slice(),
     types = [],
     seenTypes = {};
   zones.forEach(function (z) {
