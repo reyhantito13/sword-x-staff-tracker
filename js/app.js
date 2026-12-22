@@ -307,7 +307,7 @@ function dailyChecklistHtml(a) {
     }).length;
   if (!tasks.length && !editing) return "";
   var h =
-    '<div class="daily-box"><div class="daily-head"><span class="mu">' +
+    '<details class="all-section daily-box"><summary>' +
     TX("Daily checklist") +
     " (" +
     doneN +
@@ -315,7 +315,7 @@ function dailyChecklistHtml(a) {
     tasks.length +
     ") · " +
     TX("Reset 06:00 WIB") +
-    '</span><button class="ib" data-a="editDaily" data-id="' +
+    '</summary><div class="daily-head"><button class="ib" data-a="editDaily" data-id="' +
     a.id +
     '" title="' +
     TX(editing ? "Tutup" : "Atur daily checklist") +
@@ -369,7 +369,7 @@ function dailyChecklistHtml(a) {
       TX("Tambah") +
       '">+</button></div>';
   }
-  return h + "</div>";
+  return h + "</details>";
 }
 var PEND = null,
   PENDT = 0,
@@ -621,7 +621,8 @@ function progressionCp(a, d) {
       season = seasons[0];
     if (season) {
       var l = S.log[a] || {},
-        seasonCp = null;
+        seasonCp = null,
+        start = seasonStart(a, season);
       Object.keys(l)
         .map(Number)
         .filter(function (day) {
@@ -638,12 +639,18 @@ function progressionCp(a, d) {
           }
           return false;
         });
-      cp = seasonCp;
+      cp = seasonCp != null ? seasonCp : start.cp;
+      return cp == null ? null : cp;
     }
   }
   if (cp == null) return baseCp;
   if (baseCp != null) return Math.max(cp, baseCp);
   return cp;
+}
+function seasonStart(a, season) {
+  S.seasonStarts = S.seasonStarts || {};
+  S.seasonStarts[a] = S.seasonStarts[a] || {};
+  return S.seasonStarts[a][season.id] || {};
 }
 var OPEN = {},
   EDIT = null,
@@ -660,9 +667,19 @@ function fdate(s, lg) {
   );
 }
 var TRENDM = "cp",
+  TRENDSEASON = "all",
   ALLVIEW = "compact",
   RTOP = false;
 function progTrendHtml(a) {
+  var selectedSeason = TRENDSEASON === "all"
+      ? null
+      : (S.plan || []).filter(function (p) {
+          return p.type === "season" && p.id === TRENDSEASON;
+        })[0],
+    seasonEnd = selectedSeason
+      ? (selectedSeason.end >= selectedSeason.day ? selectedSeason.end : tdOf())
+      : null,
+    seasonStartDay = selectedSeason ? selectedSeason.day : null;
   var logs = S.log[a.id] || {},
     pts = Object.keys(logs)
       .map(Number)
@@ -670,10 +687,11 @@ function progTrendHtml(a) {
         return x - y;
       })
       .filter(function (d) {
+        if (selectedSeason && (d < seasonStartDay || d > seasonEnd)) return false;
         if (TRENDM === "cp") {
           var cp = logs[d][TRENDM],
             baseCp = eff(a.id, d, "baseCp");
-          return (cp != null && cp !== "") || baseCp != null;
+          return (cp != null && cp !== "") || (baseCp != null && !selectedSeason);
         }
         var v = logs[d][TRENDM];
         return v != null && v !== "";
@@ -681,6 +699,13 @@ function progTrendHtml(a) {
       .map(function (d) {
         return { d: d, v: TRENDM === "cp" ? +progressionCp(a.id, d) : +logs[d][TRENDM] };
       });
+  if (selectedSeason) {
+    var start = seasonStart(a.id, selectedSeason);
+    if (TRENDM === "cp" && start.cp != null && !pts.some(function (p) { return p.d === selectedSeason.day; })) {
+      pts.unshift({ d: selectedSeason.day, v: +start.cp });
+      pts.sort(function (x, y) { return x.d - y.d; });
+    }
+  }
   var tabsHtml = [
     ["cp", "CP"],
     ["lv", "Level"],
@@ -698,15 +723,21 @@ function progTrendHtml(a) {
       );
     })
     .join("");
+  var seasonOptions = '<option value="all"' + (TRENDSEASON === "all" ? " selected" : "") + ">" +
+    TX("Semua season") + "</option>" +
+    (S.plan || []).filter(function (p) { return p.type === "season"; }).sort(function (x, y) { return x.day - y.day; })
+    .map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (TRENDSEASON === p.id ? " selected" : "") + ">" +
+        esc(p.name) + "</option>";
+    }).join("");
   if (pts.length < 2) {
     return (
       '<div class="trend-box"><div class="trend-head"><b>' +
       TX("Grafik tren") +
       '</b><div class="trend-tabs">' +
-      tabsHtml +
-      '</div></div><div class="mu">' +
-      TX("Minimal butuh 2 catatan harian untuk menampilkan grafik.") +
-      "</div></div>"
+    tabsHtml + '</div></div><div class="form"><label class="fl"><span>' + TX("Season") +
+    '</span><select id="trendSeason">' + seasonOptions + '</select></label></div><div class="mu">' +
+    TX("Minimal butuh 2 catatan harian untuk menampilkan grafik.") + "</div></div>"
     );
   }
   var minD = pts[0].d,
@@ -836,7 +867,8 @@ function progTrendHtml(a) {
     TX("Grafik tren") +
     '</b><div class="trend-tabs">' +
     tabsHtml +
-    '</div></div><svg class="trend-svg" viewBox="0 0 ' +
+    '</div></div><div class="form"><label class="fl"><span>' + TX("Season") +
+    '</span><select id="trendSeason">' + seasonOptions + '</select></label></div><svg class="trend-svg" viewBox="0 0 ' +
     W +
     " " +
     H +
@@ -944,6 +976,23 @@ function seasonCompareHtml(a, td) {
     rows.join("") +
     "</tbody></table></div></details>"
   );
+}
+function seasonStartsHtml(a) {
+  var seasons = (S.plan || []).filter(function (p) {
+    return p.type === "season";
+  }).sort(function (x, y) { return x.day - y.day; });
+  if (!seasons.length) return "";
+  S.seasonStarts = S.seasonStarts || {};
+  S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
+  return '<details class="zone-regions"><summary>' + TX("Base Level & CP saat awal season") +
+    '</summary><div class="form">' + seasons.map(function (s) {
+      var st = S.seasonStarts[a.id][s.id] || {};
+      return '<div class="box" style="flex:1 1 220px"><b>' + esc(s.name) + '</b><div class="in3">' +
+        '<label>Base Level<input data-season-start="' + esc(s.id) + '" data-season-field="lv" value="' +
+        (st.lv == null ? "" : esc(st.lv)) + '" inputmode="numeric"></label>' +
+        '<label>Base CP<input data-season-start="' + esc(s.id) + '" data-season-field="cp" value="' +
+        (st.cp == null ? "" : fmtIn(st.cp)) + '" inputmode="decimal"></label></div></div>';
+    }).join("") + "</div></details>";
 }
 function xpState(a) {
   var lv = last(a.id, "lv") || 1;
@@ -1389,7 +1438,7 @@ function vProg() {
   var latestBaseCp = last(a.id, "baseCp");
   if (latestBaseCp != null)
     h += '<p class="mu">' + TX("Base CP (Permanent) terakhir: ") + "<b>" + fmt(latestBaseCp) + "</b></p>";
-  h += progTrendHtml(a) + seasonCompareHtml(a, td);
+  h += seasonStartsHtml(a) + progTrendHtml(a) + seasonCompareHtml(a, td);
   var sd = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
     to = Math.max(td, 0) + Math.max(S.ahead, 14),
     from = Math.max(sd, Math.max(td, 0) - 30 - (S.more || 0));
@@ -4453,6 +4502,22 @@ function dayGain(aid, d, f) {
   var l = S.log[aid] || {},
     c = l[d] && l[d][f];
   if (c == null || c === "") return "";
+  var season = (S.plan || []).filter(function (p) {
+    return p.type === "season" && p.day === d;
+  }).sort(function (x, y) { return y.day - x.day; })[0];
+  if (season) {
+    var start = seasonStart(aid, season),
+      pv = start[f === "cp" ? "cp" : f === "lv" ? "lv" : null];
+    if (pv != null && pv !== "") {
+      var sx = c - pv,
+        scol = sx > 0 ? "var(--ok)" : sx < 0 && f !== "dw" ? "var(--rd)" : "var(--mu)",
+        st = sx === 0 ? "\u00b10" : (sx > 0 ? "\u25b2 " : "\u25bc ") + (f === "lv" ? Math.abs(sx) : fmt(Math.abs(sx)));
+      return (
+        ' <span style="font-size:12px;font-weight:600;color:' + scol +
+        '" title="' + TX("dibanding awal season") + '">' + st + "</span>"
+      );
+    }
+  }
   var pd = null,
     pv = null;
   for (var k = d - 1; k >= 1; k--) {
@@ -5118,9 +5183,8 @@ function upCur(a, td, tdy) {
     });
   if (!tdy && !up.length && !cs.length) return "";
   var ur = up.length
-    ? '<div class="mu" style="margin-top:6px">' +
-      TX("Akan datang") +
-      '</div><div class="upr">' +
+    ? '<details class="all-section"><summary>' + TX("Akan datang") +
+      '</summary><div class="upr">' +
       up
         .map(function (x) {
           return (
@@ -5138,19 +5202,21 @@ function upCur(a, td, tdy) {
           );
         })
         .join("") +
-      "</div>"
+      "</div></details>"
     : "";
-  var l2 = tdy ? '<div class="a2l"><div class="mu">' + TX("Hari ini") + "</div>" + tdy + "</div>" : "";
+  var l2 = tdy
+    ? '<details class="all-section"><summary>' + TX("Hari ini") + '</summary><div class="a2l">' + tdy + "</div></details>"
+    : "";
   var r2 = cs.length
-    ? '<div class="a2r' +
+    ? '<details class="all-section"><summary>Currency region</summary><div class="a2r' +
       (l2 ? "" : " full") +
-      '"><div class="mu">Currency region</div><div class="currency-list">' +
+      '"><div class="currency-list">' +
       cs
         .map(function (r) {
           return '<div class="cr"><span>' + esc(r) + "</span><b>" + fmt(curVal(a.id, r)) + "</b></div>";
         })
         .join("") +
-      "</div></div>"
+      "</div></div></details>"
     : "";
   return (l2 || r2 ? '<div class="a2">' + l2 + r2 + "</div>" : "") + ur;
 }
@@ -5982,6 +6048,18 @@ document.addEventListener("change", function (ev) {
   var t = ev.target,
     d = t.dataset,
     a = acc();
+  if (d.seasonStart !== undefined) {
+    S.seasonStarts = S.seasonStarts || {};
+    S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
+    S.seasonStarts[a.id][d.seasonStart] = S.seasonStarts[a.id][d.seasonStart] || {};
+    var value = d.seasonField === "cp" ? pn(t.value) : (t.value === "" ? null : +t.value);
+    if (t.value === "") delete S.seasonStarts[a.id][d.seasonStart][d.seasonField];
+    else if (d.seasonField === "cp" ? typeof value === "number" && isFinite(value) : isFinite(value))
+      S.seasonStarts[a.id][d.seasonStart][d.seasonField] = value;
+    save();
+    render();
+    return;
+  }
   if (d && d.tc !== undefined) {
     tbEdit(t);
     return;
@@ -6008,6 +6086,11 @@ document.addEventListener("change", function (ev) {
   }
   if (t.id === "allView") {
     ALLVIEW = t.value;
+    render();
+    return;
+  }
+  if (t.id === "trendSeason") {
+    TRENDSEASON = t.value;
     render();
     return;
   }
