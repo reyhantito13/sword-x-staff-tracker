@@ -581,7 +581,7 @@ function tabs() {
 }
 function tierHtml(p, d) {
   var a = acc().id,
-    cp = d ? eff(a, d, "cp") : last(a, "cp"),
+    cp = progressionCp(a, d),
     lv = d ? eff(a, d, "lv") : last(a, "lv"),
     h = '<div style="margin-top:3px">';
   if (p.lv)
@@ -607,6 +607,13 @@ function eff(a, d, f) {
   }
   return null;
 }
+function progressionCp(a, d) {
+  var cp = d != null ? eff(a, d, "cp") : last(a, "cp"),
+    baseCp = d != null ? eff(a, d, "baseCp") : last(a, "baseCp");
+  if (cp == null) return baseCp;
+  if (baseCp != null) return Math.max(cp, baseCp);
+  return cp;
+}
 var OPEN = {},
   EDIT = null,
   SCRT = "day" + tdOf();
@@ -630,11 +637,16 @@ function progTrendHtml(a) {
         return x - y;
       })
       .filter(function (d) {
+        if (TRENDM === "cp") {
+          var cp = logs[d][TRENDM],
+            baseCp = eff(a.id, d, "baseCp");
+          return (cp != null && cp !== "") || baseCp != null;
+        }
         var v = logs[d][TRENDM];
         return v != null && v !== "";
       })
       .map(function (d) {
-        return { d: d, v: +logs[d][TRENDM] };
+        return { d: d, v: TRENDM === "cp" ? +progressionCp(a.id, d) : +logs[d][TRENDM] };
       });
   var tabsHtml = [
     ["cp", "CP"],
@@ -1291,7 +1303,7 @@ function vProg() {
     '</b><span class="mu">' +
     TX("Level terakhir") +
     '</span></div><div class="st"><b>' +
-    (fmt(last(a.id, "cp")) || "-") +
+    (fmt(progressionCp(a.id)) || "-") +
     '</b><span class="mu">' +
     TX("CP terakhir") +
     '</span></div><div class="st"><b>' +
@@ -1690,7 +1702,7 @@ function vSetup() {
             '</b><span class="mu">' +
             TX("Level terakhir") +
             '</span></div><div class="st"><b>' +
-            (fmt(last(a.id, "cp")) || "-") +
+            (fmt(progressionCp(a.id)) || "-") +
             '</b><span class="mu">' +
             TX("CP terakhir") +
             '</span></div><div class="st"><b>' +
@@ -2331,7 +2343,7 @@ function vTbl() {
   return h + "</tbody></table></div>";
 }
 function ready(a, td) {
-  var cp = eff(a.id, td, "cp");
+  var cp = progressionCp(a.id, td);
   if (cp == null) return "";
   var rows = S.plan
     .filter(function (p) {
