@@ -34,11 +34,15 @@ function fmt(n) {
   for (var i = 0; i < 3; i++) if (n >= u[i][0]) return +(n / u[i][0]).toFixed(3) + u[i][1];
   return String(n);
 }
-/* Value for an edit input: the short form only if it round-trips to the exact number. */
 function fmtIn(n) {
   if (n == null || n === "") return "";
   if (typeof n !== "number") return String(n);
   return Math.round(pn(fmt(n))) !== n ? String(n) : fmt(n);
+}
+function findById(list, id) {
+  return (list || []).filter(function (x) {
+    return x.id === id;
+  })[0];
 }
 function def() {
   var accountId = "demo",
@@ -134,7 +138,6 @@ if (!S || !S.accounts) {
   } catch (e) {}
 }
 var SCHEMA_V = 2;
-/* One-time data migrations, guarded by S.v. Never runs again on every save. */
 function migrate() {
   if (S.v === SCHEMA_V) return;
   S.plan = (S.plan || []).filter(function (x) {
@@ -182,7 +185,6 @@ function migrate() {
 }
 migrate();
 S.codes = S.codes || [];
-/* Copy of the data without UI state, for backups. */
 function backupObj() {
   var o = JSON.parse(JSON.stringify(S));
   delete o.tab;
@@ -252,6 +254,70 @@ var PEND = null,
   TT = null,
   UNSNAP = null,
   UNDOS = null;
+function setPend(m) {
+  PEND = m;
+  PENDT = Date.now();
+}
+function copyWithToast(txt, okMsg, fallbackEl, onFail) {
+  var fail = function () {
+    if (onFail) {
+      onFail();
+      return;
+    }
+    if (fallbackEl) {
+      fallbackEl.select();
+      toast(TX("Pilih semua lalu salin manual"), 1);
+      return;
+    }
+    toast(TX("Gagal menyalin"), 1);
+  };
+  try {
+    navigator.clipboard.writeText(txt).then(function () {
+      toast(okMsg);
+    }, fail);
+  } catch (e) {
+    fail();
+  }
+}
+function readNumFields(prefix, fields) {
+  var vals = {};
+  for (var i = 0; i < fields.length; i++) {
+    var f = fields[i],
+      v = pn(val(prefix + f));
+    if (typeof v === "number" && isNaN(v)) return null;
+    vals[f] = v;
+  }
+  return vals;
+}
+function pushTodo(accId, text, region, tool) {
+  S.todo = S.todo || [];
+  S.todo.push({
+    id: uid(),
+    acc: accId,
+    text: text,
+    done: false,
+    region: region,
+    tool: tool || guessTool(text),
+  });
+}
+function revealDay(day) {
+  var t = Math.max(tdOf(), 0);
+  if (day > t + Math.max(S.ahead, 14)) S.ahead = day - t;
+  if (day < t - 30 - (S.more || 0)) S.more = t - day;
+  OPEN[day] = true;
+  SCRT = "day" + day;
+}
+function restoreFromJson(raw) {
+  try {
+    UNSNAP = JSON.stringify(S);
+    var ct = importAny(JSON.parse(raw));
+    setPend(catMsg(ct) || TX("Data dipulihkan"));
+    return true;
+  } catch (e) {
+    toast(TX("Teks backup tidak valid."), 1);
+    return false;
+  }
+}
 function toast(m, bad, u) {
   var e = document.getElementById("toast");
   if (!e) return;
@@ -316,11 +382,7 @@ function save() {
   }
 }
 function acc() {
-  return (
-    S.accounts.filter(function (a) {
-      return a.id === S.sel;
-    })[0] || S.accounts[0]
-  );
+  return findById(S.accounts, S.sel) || S.accounts[0];
 }
 function L(a, d) {
   return (S.log[a] || {})[d] || {};
@@ -433,7 +495,7 @@ function fdate(s, lg) {
       : { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" },
   );
 }
-function vProg2() {
+function vProg() {
   if (S.pall) return vTbl();
   var a = acc(),
     today = gd(),
@@ -710,34 +772,11 @@ function vCal() {
 var DELC = null;
 var SEDIT = null;
 function saveAccForm(id) {
-  var a0 = S.accounts.filter(function (x) {
-      return x.id === id;
-    })[0],
-    pj = a0 && a0.job;
-  saveAccForm0(id);
-  if (!a0) return;
-  a0.job = pj;
-  var pe = document.getElementById("s_" + id + "_path"),
-    se = document.getElementById("s_" + id + "_stage");
-  if (pe) {
-    a0.path = pe.value;
-    a0.stage = +(se && se.value) || 1;
-    var c = CLS[a0.path];
-    if (c) {
-      a0.sv = 2;
-      a0.job = jobName(c, a0.stage);
-    }
-  }
-}
-function saveAccForm0(id) {
   var t0 = gd(),
-    a = S.accounts.filter(function (x) {
-      return x.id === id;
-    })[0];
+    a = findById(S.accounts, id);
   if (!a) return;
   function g(f) {
-    var e = document.getElementById("s_" + a.id + "_" + f);
-    return e ? e.value.trim() : "";
+    return val("s_" + a.id + "_" + f);
   }
   a.name = g("name") || a.name;
   a.server = g("server");
@@ -751,13 +790,22 @@ function saveAccForm0(id) {
         if (nd >= 1) nl[nd] = S.log[a.id][k];
       });
       S.log[a.id] = nl;
-      PEND = TX("Day 1 berubah; catatan harian digeser mengikuti tanggal.");
-      PENDT = Date.now();
+      setPend(TX("Day 1 berubah; catatan harian digeser mengikuti tanggal."));
     }
     a.created = nc;
   }
   a.start = g("start") || a.start || t0;
-  a.job = g("job");
+  var pe = document.getElementById("s_" + id + "_path"),
+    se = document.getElementById("s_" + id + "_stage");
+  if (pe) {
+    a.path = pe.value;
+    a.stage = +(se && se.value) || 1;
+    var c = CLS[a.path];
+    if (c) {
+      a.sv = 2;
+      a.job = jobName(c, a.stage);
+    }
+  }
   var dy = diff(a.created, t0) + 1;
   if (dy < 1) return;
   ["lv", "cp", "dw"].forEach(function (f) {
@@ -765,7 +813,7 @@ function saveAccForm0(id) {
     if (v != null && !isNaN(v) && v !== eff(a.id, dy, f)) setL(a.id, dy, f, v);
   });
 }
-function vSetup2() {
+function vSetup() {
   var today = gd();
   return (
     "<h2>" +
@@ -910,7 +958,7 @@ function vSetup2() {
   );
 }
 var QEDIT = null;
-function vAll2() {
+function vAll() {
   var today = gd(),
     h =
       "<h2>" +
@@ -995,7 +1043,7 @@ function vAll2() {
           (g("dw") != null ? fmt(g("dw")) : "-") +
           dayGain(a.id, td, "dw") +
           '</b><span class="mu">Dawnium</span></div></div>';
-      var rd = ready2(a, td),
+      var rd = ready(a, td),
         tdy = "";
       h += rd;
       var op = S.plan
@@ -1057,7 +1105,7 @@ function vAll2() {
       });
       h += ed ? tdy : upCur(a, td, tdy);
       h += stamHtml(td);
-      h += todoQ2(a, ed);
+      h += todoQuick(a, ed);
     }
     h += "</div>";
   });
@@ -1522,7 +1570,7 @@ function vTbl() {
   }
   return h + "</tbody></table></div>";
 }
-function ready2(a, td) {
+function ready(a, td) {
   var cp = eff(a.id, td, "cp");
   if (cp == null) return "";
   var rows = S.plan
@@ -1630,15 +1678,7 @@ function catOptions() {
   );
 }
 function bkAccount() {
-  return (
-    S.accounts.filter(function (a) {
-      return a.id === BKACCOUNT;
-    })[0] ||
-    S.accounts.filter(function (a) {
-      return a.id === S.sel;
-    })[0] ||
-    S.accounts[0]
-  );
+  return findById(S.accounts, BKACCOUNT) || findById(S.accounts, S.sel) || S.accounts[0];
 }
 function catData(c) {
   if (c === "account") {
@@ -2520,7 +2560,7 @@ function bkRemindHtml() {
     );
   return '<p class="mu">' + TX("Backup terakhir: ") + S.bk + "</p>";
 }
-function vSet2() {
+function vSet() {
   var full = sumTable(sumRows(true)),
     sp = tbSpec(),
     acs = "",
@@ -2723,20 +2763,13 @@ function markBackup() {
   save();
 }
 function copyText(txt) {
-  var fb = function () {
+  copyWithToast(txt, TX("Disalin ke clipboard"), null, function () {
     if (DLG) {
       DLG.fb = txt;
       dlgOpen();
     }
     toast(TX("Pilih semua lalu salin manual"), 1);
-  };
-  try {
-    navigator.clipboard.writeText(txt).then(function () {
-      toast(TX("Disalin ke clipboard"));
-    }, fb);
-  } catch (e) {
-    fb();
-  }
+  });
 }
 function dsets(X) {
   var m = {};
@@ -2750,9 +2783,7 @@ function dsets(X) {
     m[name] = o;
   }
   function nm(a) {
-    var x = (X.accounts || []).filter(function (y) {
-      return y.id === a;
-    })[0];
+    var x = findById(X.accounts, a);
     return x ? x.name : a;
   }
   add(
@@ -3184,7 +3215,7 @@ function opts(list, sel, ph) {
       .join("")
   );
 }
-function vTodo2() {
+function vTodo() {
   var a = acc(),
     zones = ZONES || [],
     opened = (S.zoneOpened || {})[a.id] || {},
@@ -3336,7 +3367,7 @@ function guessTool(s) {
   if (/\bpower\b|\bcp\b/.test(s)) return "Power";
   return "";
 }
-function todoQ2(a, ed) {
+function todoQuick(a, ed) {
   var dr = latestRegion(a) || "",
     all = (S.todo || []).filter(function (x) {
       return x.acc === a.id && !x.done;
@@ -3827,7 +3858,7 @@ function importBox() {
     "</button></div></div>"
   );
 }
-function vPlan2() {
+function vPlan() {
   var today = gd(),
     cur = 1;
   S.accounts.forEach(function (a) {
@@ -4165,16 +4196,6 @@ function curVal(aid, r) {
   var v = ((S.cval || {})[aid] || {})[r];
   return v == null ? null : v;
 }
-function curStats(a) {
-  return regionFor(a)
-    .filter(function (r) {
-      return curVal(a.id, r) != null;
-    })
-    .map(function (r) {
-      return '<div class="st"><b>' + fmt(curVal(a.id, r)) + '</b><span class="mu">' + esc(r) + "</span></div>";
-    })
-    .join("");
-}
 function nextStart(p, td) {
   if (p.every > 0) {
     var k = Math.max(0, Math.ceil((td + 1 - p.day) / p.every)),
@@ -4264,25 +4285,6 @@ function curInputs(a) {
     "</div>"
   );
 }
-function currencyBox(a) {
-  var RL = regionFor(a);
-  return (
-    '<h2>Currency region</h2><div class="box">' +
-    RL.map(function (r) {
-      var v = curVal(a.id, r);
-      return (
-        '<div class="row"><span class="t"><b>' +
-        esc(r) +
-        '</b></span><input data-cv="' +
-        esc(r) +
-        '" value="' +
-        (v == null ? "" : fmtIn(v)) +
-        '" inputmode="decimal" placeholder="0" style="width:120px;text-align:right"></div>'
-      );
-    }).join("") +
-    "</div>"
-  );
-}
 function hit(p, d) {
   var n = p.end >= p.day ? p.end - p.day + 1 : 1;
   if (d < p.day || (p.until && d > p.until)) return false;
@@ -4348,16 +4350,16 @@ function render() {
   themeUI();
   document.getElementById("view").innerHTML = (
     {
-      all: vAll2,
+      all: vAll,
       tbl: vTbl,
       cal: vCal,
-      setup: vSetup2,
-      prog: vProg2,
-      todo: vTodo2,
+      setup: vSetup,
+      prog: vProg,
+      todo: vTodo,
       codes: vCodes,
-      plan: vPlan2,
-      set: vSet2,
-    }[S.tab] || vProg2
+      plan: vPlan,
+      set: vSet,
+    }[S.tab] || vProg
   )();
   if (TBSC) {
     var tw = document.getElementById("tbw");
@@ -4399,9 +4401,7 @@ function confirmMessage(d) {
   if (d.a === "imp") return TX("Muat backup ini akan mengganti data tracker. Pastikan backup Anda benar sebelum melanjutkan.");
   if (d.a === "impc") return TX("Muat backup ini akan mengganti data pada kategori yang dipilih. Lanjutkan?");
   if (d.a === "saveAcc") {
-    var account = S.accounts.filter(function (a) {
-        return a.id === d.id;
-      })[0],
+    var account = findById(S.accounts, d.id),
       date = val("s_" + d.id + "_created");
     if (account && validDate(date) && date !== account.created && Object.keys(S.log[account.id] || {}).length)
       return TX("Perubahan Day 1 akan menggeser catatan harian akun ini. Lanjutkan?");
@@ -4444,8 +4444,7 @@ document.addEventListener("click", function (ev) {
       return;
     }
   }
-  PEND = msgFor(d);
-  PENDT = Date.now();
+  setPend(msgFor(d));
   if (d.a !== "undo")
     UNSNAP =
       d.delplan ||
@@ -4463,72 +4462,129 @@ document.addEventListener("click", function (ev) {
       (d.a === "delAcc" && DELC === d.id)
         ? JSON.stringify(S)
         : null;
-  function rm(k, id) {
-    S[k] = S[k].filter(function (x) {
-      return x.id !== id;
-    });
-  }
-  if (d.tab) {
-    S.tab = d.tab;
-    EDIT = null;
-    SCRT = "day" + tdOf();
-  } else if (d.acc) {
-    S.sel = d.acc;
-    S.pall = false;
-    EDIT = null;
-    SCRT = "day" + tdOf();
-  } else if (d.delplan) rm("plan", d.delplan);
-  else if (d.deljob) rm("jobs", d.deljob);
-  else if (d.tog) {
-    var n = +d.tog;
-    OPEN[n] = !OPEN[n];
-    if (EDIT === n && !OPEN[n]) EDIT = null;
-  } else if (d.a === "addPlan2") {
-    var o = readPlan("pn_");
-    if (!o) {
-      toast(TX("Isi Day mulai dan nama jadwal."), 1);
+  if (runClickAction(d) === false) return;
+  save();
+  render();
+});
+function removeById(key, id) {
+  S[key] = (S[key] || []).filter(function (x) {
+    return x.id !== id;
+  });
+}
+function importPlanLines(raw) {
+  raw.split("\n").forEach(function (r) {
+    var p = r.split("|").map(function (x) {
+        return x.trim();
+      }),
+      dy = +p[0];
+    if (!dy || !p[2]) return;
+    if (!TY[p[1]] && p[1] !== "job" && /^\d+$/.test(p[2])) {
+      if (p[3]) {
+        S.tips = S.tips || {};
+        S.tips[dy] = p[3];
+      }
       return;
     }
-    var ex = S.plan.filter(function (x) {
-      return x.day === o.day && x.name === o.name;
-    })[0];
-    if (ex) {
-      Object.assign(ex, o);
-      PEND = TX("Jadwal dengan Day dan nama sama diperbarui");
-      PENDT = Date.now();
-    } else {
-      o.id = uid();
-      S.plan.push(o);
+    if (p[1] === "job") {
+      var jb = S.jobs.filter(function (x) {
+          return x.name === p[2];
+        })[0],
+        jo = { day: dy, lv: +p[5] || 0, req: p[3] || "" };
+      if (jb) Object.assign(jb, jo);
+      else S.jobs.push(Object.assign({ id: uid(), name: p[2] }, jo));
+      return;
     }
-  } else if (d.a === "undo") {
-    if (UNDOS) {
-      S = JSON.parse(UNDOS);
-      UNDOS = null;
-      DELC = null;
-      PEND = TX("Dikembalikan");
-      PENDT = Date.now();
-    }
-  } else if (d.a === "pall") {
-    S.pall = true;
-    SCRT = null;
-  } else if (d.a === "gotoset") {
-    S.tab = "set";
-  } else if (d.a === "moreDays") {
-    S.more = (S.more || 0) + 30;
-    SCRT = null;
-  } else if (d.a === "clearDone") {
-    S.todo = (S.todo || []).filter(function (x) {
-      return !(x.acc === S.sel && x.done);
+    var ty = TY[p[1]] ? p[1] : "event",
+      ex = S.plan.filter(function (x) {
+        return x.day === dy && x.name === p[2];
+      })[0],
+      tr = p[4] ? parseTiers(p[4]) : null,
+      o = {
+        type: ty,
+        note: p[3] || "",
+        tiers: tr,
+        lv: +p[5] || 0,
+        end: +p[6] || 0,
+        every: +p[7] || 0,
+        until: +p[8] || 0,
+      };
+    if (ex) Object.assign(ex, o);
+    else S.plan.push(Object.assign({ id: uid(), day: dy, name: p[2] }, o));
+  });
+}
+function importTipsLines(raw) {
+  raw.split("\n").forEach(function (r) {
+    if (r.indexOf("|") < 0) return;
+    var p = r.split("|").map(function (x) {
+        return x.trim();
+      }),
+      dy = +p[0];
+    if (!dy) return;
+    var tip = p.length >= 4 ? p[3] : p[1];
+    if (!tip) return;
+    S.tips = S.tips || {};
+    S.tips[dy] = tip;
+  });
+}
+function saveQuickEntry(id) {
+  var qa = findById(S.accounts, id);
+  if (!qa) return false;
+  var qd = diff(qa.created, gd()) + 1;
+  if (qd < 1) return false;
+  var qv = readNumFields("q_" + qa.id + "_", ["cp", "lv", "dw"]);
+  if (!qv) {
+    toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
+    return false;
+  }
+  var cvs = [].slice.call(document.querySelectorAll('input[data-cvi][data-ac="' + qa.id + '"]')),
+    cbad = cvs.some(function (i) {
+      var v = pn(i.value);
+      return typeof v === "number" && isNaN(v);
     });
-  } else if (d.a === "checkZones" || d.a === "uncheckZones") {
-    var zoneState = (S.zoneOpened || {})[S.sel] || {},
-      shouldOpen = d.a === "checkZones",
-      changed = false;
-    S.zoneOpened = S.zoneOpened || {};
-    S.zoneOpened[S.sel] = zoneState;
-    (ZONES || []).filter(function (z) {
+  if (cbad) {
+    toast(TX("Isi angka yang valid pada currency, misalnya 1.2K."), 1);
+    return false;
+  }
+  ["cp", "lv", "dw"].forEach(function (f) {
+    setL(qa.id, qd, f, qv[f]);
+  });
+  cvs.forEach(function (i) {
+    var v = pn(i.value);
+    S.cval = S.cval || {};
+    S.cval[qa.id] = S.cval[qa.id] || {};
+    if (v == null) delete S.cval[qa.id][i.dataset.cvi];
+    else S.cval[qa.id][i.dataset.cvi] = v;
+  });
+  var qx = val("qt_" + qa.id);
+  if (qx) pushTodo(qa.id, qx, val("qr_" + qa.id), val("qtl_" + qa.id));
+  QEDIT = null;
+  return true;
+}
+function saveDayEntry(dd) {
+  var ac = acc().id,
+    vals = readNumFields("e_", ["cp", "lv", "dw"]);
+  if (!vals) {
+    toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
+    return false;
+  }
+  ["cp", "lv", "dw"].forEach(function (f) {
+    setL(ac, dd, f, vals[f]);
+  });
+  setL(ac, dd, "note", val("e_note"));
+  EDIT = null;
+  SCRT = "day" + dd;
+  return true;
+}
+function toggleShownZones(shouldOpen) {
+  var zoneState = (S.zoneOpened || {})[S.sel] || {},
+    changed = false;
+  S.zoneOpened = S.zoneOpened || {};
+  S.zoneOpened[S.sel] = zoneState;
+  (ZONES || [])
+    .filter(function (z) {
       return zoneMatchesFilters(z, zoneState);
-    }).forEach(function (z) {
+    })
+    .forEach(function (z) {
       if (shouldOpen && !zoneState[z.id]) {
         zoneState[z.id] = 1;
         changed = true;
@@ -4537,70 +4593,110 @@ document.addEventListener("click", function (ev) {
         changed = true;
       }
     });
-    if (!changed) {
-      PEND = null;
-      UNSNAP = null;
+  if (!changed) {
+    PEND = null;
+    UNSNAP = null;
+  }
+}
+var CLICK_ACTIONS = {
+  addPlan2: function () {
+    var o = readPlan("pn_");
+    if (!o) {
+      toast(TX("Isi Day mulai dan nama jadwal."), 1);
+      return false;
     }
-  } else if (d.a === "clearCurrency") {
-    if (S.cval && S.cval[d.id]) {
-      delete S.cval[d.id][d.cv];
-      if (!Object.keys(S.cval[d.id]).length) delete S.cval[d.id];
+    var ex = S.plan.filter(function (x) {
+      return x.day === o.day && x.name === o.name;
+    })[0];
+    if (ex) {
+      Object.assign(ex, o);
+      setPend(TX("Jadwal dengan Day dan nama sama diperbarui"));
+      return true;
     }
-  } else if (d.a === "pf") {
+    o.id = uid();
+    S.plan.push(o);
+  },
+  undo: function () {
+    if (!UNDOS) return;
+    S = JSON.parse(UNDOS);
+    UNDOS = null;
+    DELC = null;
+    setPend(TX("Dikembalikan"));
+  },
+  pall: function () {
+    S.pall = true;
+    SCRT = null;
+  },
+  gotoset: function () {
+    S.tab = "set";
+  },
+  moreDays: function () {
+    S.more = (S.more || 0) + 30;
+    SCRT = null;
+  },
+  clearDone: function () {
+    S.todo = (S.todo || []).filter(function (x) {
+      return !(x.acc === S.sel && x.done);
+    });
+  },
+  checkZones: function () {
+    toggleShownZones(true);
+  },
+  uncheckZones: function () {
+    toggleShownZones(false);
+  },
+  clearCurrency: function (d) {
+    if (!S.cval || !S.cval[d.id]) return;
+    delete S.cval[d.id][d.cv];
+    if (!Object.keys(S.cval[d.id]).length) delete S.cval[d.id];
+  },
+  pf: function (d) {
     PF = d.k;
-  } else if (d.a === "editPlan") {
+  },
+  editPlan: function (d) {
     PEDIT = d.id;
-  } else if (d.a === "cancelPlan") {
+  },
+  cancelPlan: function () {
     PEDIT = null;
-  } else if (d.a === "savePlan") {
+  },
+  savePlan: function (d) {
     var o2 = readPlan("pe_");
     if (!o2) {
       toast(TX("Isi Day dan nama jadwal."), 1);
-      return;
+      return false;
     }
     S.plan.forEach(function (x) {
       if (x.id === d.id) Object.assign(x, o2);
     });
     PEDIT = null;
-  } else if (d.a === "addTodoQ") {
+  },
+  addTodoQ: function (d) {
     var tq = val("qt_" + d.id);
     if (!tq) {
       toast(TX("Isi to-do dulu."), 1);
-      return;
+      return false;
     }
-    S.todo = S.todo || [];
-    S.todo.push({
-      id: uid(),
-      acc: d.id,
-      text: tq,
-      done: false,
-      region: val("qr_" + d.id),
-      tool: val("qtl_" + d.id) || guessTool(tq),
-    });
-  } else if (d.a === "addTodo") {
+    pushTodo(d.id, tq, val("qr_" + d.id), val("qtl_" + d.id));
+  },
+  addTodo: function () {
     var tx = val("tdn");
     if (!tx) {
       toast(TX("Isi to-do dulu."), 1);
-      return;
+      return false;
     }
-    S.todo = S.todo || [];
-    S.todo.push({
-      id: uid(),
-      acc: S.sel,
-      text: tx,
-      done: false,
-      region: val("tdr"),
-      tool: val("tdt") || guessTool(tx),
-    });
-  } else if (d.a === "editTodo") {
+    pushTodo(S.sel, tx, val("tdr"), val("tdt"));
+  },
+  editTodo: function (d) {
     TEDIT = d.id;
-  } else if (d.a === "cancelTodo") {
+  },
+  cancelTodo: function () {
     TEDIT = null;
-  } else if (d.a === "saveTodo") {
+  },
+  saveTodo: function (d) {
     var tx2 = val("tde");
     if (!tx2) {
       toast(TX("To-do tidak boleh kosong."), 1);
-      return;
+      return false;
     }
     (S.todo || []).forEach(function (x) {
       if (x.id === d.id) {
@@ -4610,243 +4706,129 @@ document.addEventListener("click", function (ev) {
       }
     });
     TEDIT = null;
-  } else if (d.deltodo) {
-    S.todo = (S.todo || []).filter(function (x) {
-      return x.id !== d.deltodo;
-    });
-  } else if (d.a === "editQ") {
+  },
+  editQ: function (d) {
     QEDIT = d.id;
-  } else if (d.a === "cancelQ") {
+  },
+  cancelQ: function () {
     QEDIT = null;
-  } else if (d.a === "editAcc") {
+  },
+  editAcc: function (d) {
     SEDIT = d.id;
     DELC = null;
-  } else if (d.a === "cancelAcc") {
+  },
+  cancelAcc: function () {
     SEDIT = null;
-  } else if (d.a === "saveAcc") {
+  },
+  saveAcc: function (d) {
     saveAccForm(d.id);
     SEDIT = null;
-  } else if (d.a === "addAcc") {
+  },
+  addAcc: function () {
     var nid = "a" + uid();
     S.accounts.push({ id: nid, name: AccN(S.accounts.length + 1), server: "", created: gd(), start: gd() });
     SEDIT = nid;
     DELC = null;
-  } else if (d.a === "delAcc") {
-    if (S.accounts.length < 2) return;
+  },
+  delAcc: function (d) {
+    if (S.accounts.length < 2) return false;
     if (DELC !== d.id) {
       DELC = d.id;
       PEND = null;
-    } else {
-      delAccount(d.id);
-      DELC = null;
+      return true;
     }
-  } else if (d.cal) {
-    CAL.sel = d.cal;
-  } else if (d.a === "calprev") {
+    delAccount(d.id);
+    DELC = null;
+  },
+  calprev: function () {
     CAL.m = shiftM(CAL.m, -1);
-  } else if (d.a === "calnext") {
+  },
+  calnext: function () {
     CAL.m = shiftM(CAL.m, 1);
-  } else if (d.a === "caltoday") {
+  },
+  caltoday: function () {
     CAL.m = gd().slice(0, 7);
     CAL.sel = gd();
-  } else if (d.a === "calgo") {
-    var t3 = Math.max(tdOf(), 0);
-    if (+d.d > t3 + Math.max(S.ahead, 14)) S.ahead = +d.d - t3;
-    if (+d.d < t3 - 30 - (S.more || 0)) S.more = t3 - +d.d;
+  },
+  calgo: function (d) {
     S.tab = "prog";
-    OPEN[+d.d] = true;
-    SCRT = "day" + d.d;
-  } else if (d.a === "saveQuick") {
-    var qa = S.accounts.filter(function (x) {
-        return x.id === d.id;
-      })[0],
-      qd = diff(qa.created, gd()) + 1,
-      qb = false,
-      qv = {};
-    if (qd < 1) return;
-    ["cp", "lv", "dw"].forEach(function (f) {
-      var v = pn(val("q_" + qa.id + "_" + f));
-      if (typeof v === "number" && isNaN(v)) qb = true;
-      qv[f] = v;
-    });
-    if (qb) {
-      toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
-      return;
-    }
-    var cvs = [].slice.call(document.querySelectorAll('input[data-cvi][data-ac="' + qa.id + '"]')),
-      cbad = false;
-    cvs.forEach(function (i) {
-      var v = pn(i.value);
-      if (typeof v === "number" && isNaN(v)) cbad = true;
-    });
-    if (cbad) {
-      toast(TX("Isi angka yang valid pada currency, misalnya 1.2K."), 1);
-      return;
-    }
-    ["cp", "lv", "dw"].forEach(function (f) {
-      setL(qa.id, qd, f, qv[f]);
-    });
-    cvs.forEach(function (i) {
-      var v = pn(i.value);
-      S.cval = S.cval || {};
-      S.cval[qa.id] = S.cval[qa.id] || {};
-      if (v == null) delete S.cval[qa.id][i.dataset.cvi];
-      else S.cval[qa.id][i.dataset.cvi] = v;
-    });
-    var qx = val("qt_" + qa.id);
-    if (qx) {
-      S.todo = S.todo || [];
-      S.todo.push({
-        id: uid(),
-        acc: qa.id,
-        text: qx,
-        done: false,
-        region: val("qr_" + qa.id),
-        tool: val("qtl_" + qa.id) || guessTool(qx),
-      });
-    }
-    QEDIT = null;
-  } else if (d.a === "goto") {
+    revealDay(+d.d);
+  },
+  saveQuick: function (d) {
+    return saveQuickEntry(d.id);
+  },
+  goto: function () {
     SCRT = "day" + tdOf();
-  } else if (d.a === "jump") {
+  },
+  jump: function () {
     var n2 = +val("jd");
-    if (!n2 || n2 < 1) return;
-    var t2 = Math.max(tdOf(), 0);
-    if (n2 > t2 + Math.max(S.ahead, 14)) S.ahead = n2 - t2;
-    if (n2 < t2 - 30 - (S.more || 0)) S.more = t2 - n2;
-    OPEN[n2] = true;
-    SCRT = "day" + n2;
-  } else if (d.a === "editDay") {
+    if (!n2 || n2 < 1) return false;
+    revealDay(n2);
+  },
+  editDay: function (d) {
     EDIT = +d.d;
     OPEN[EDIT] = true;
     SCRT = "day" + EDIT;
-  } else if (d.a === "cancelDay") {
+  },
+  cancelDay: function () {
     var e0 = EDIT;
     EDIT = null;
     SCRT = "day" + e0;
-  } else if (d.a === "saveDay") {
-    var dd = +d.d,
-      ac = acc().id,
-      bad = false,
-      vals = {};
-    ["cp", "lv", "dw"].forEach(function (f) {
-      var v = pn(val("e_" + f));
-      if (typeof v === "number" && isNaN(v)) bad = true;
-      vals[f] = v;
-    });
-    if (bad) {
-      toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
-      return;
-    }
-    ["cp", "lv", "dw"].forEach(function (f) {
-      setL(ac, dd, f, vals[f]);
-    });
-    setL(ac, dd, "note", val("e_note"));
-    EDIT = null;
-    SCRT = "day" + dd;
-  } else if (d.a === "impPlan") {
-    val("pi")
-      .split("\n")
-      .forEach(function (r) {
-        var p = r.split("|").map(function (x) {
-            return x.trim();
-          }),
-          dy = +p[0];
-        if (!dy || !p[2]) return;
-        if (!TY[p[1]] && p[1] !== "job" && /^\d+$/.test(p[2])) {
-          if (p[3]) {
-            S.tips = S.tips || {};
-            S.tips[dy] = p[3];
-          }
-          return;
-        }
-        if (p[1] === "job") {
-          var jb = S.jobs.filter(function (x) {
-              return x.name === p[2];
-            })[0],
-            jo = { day: dy, lv: +p[5] || 0, req: p[3] || "" };
-          if (jb) Object.assign(jb, jo);
-          else S.jobs.push(Object.assign({ id: uid(), name: p[2] }, jo));
-          return;
-        }
-        var ty = TY[p[1]] ? p[1] : "event",
-          ex = S.plan.filter(function (x) {
-            return x.day === dy && x.name === p[2];
-          })[0];
-        var tr = p[4]
-            ? p[4].split(",").map(function (s) {
-                var q = s.split("="),
-                  v = pn(q[1] || "");
-                return [q[0].trim(), v == null || isNaN(v) ? 0 : v];
-              })
-            : null,
-          o = {
-            type: ty,
-            note: p[3] || "",
-            tiers: tr,
-            lv: +p[5] || 0,
-            end: +p[6] || 0,
-            every: +p[7] || 0,
-            until: +p[8] || 0,
-          };
-        if (ex) Object.assign(ex, o);
-        else S.plan.push(Object.assign({ id: uid(), day: dy, name: p[2] }, o));
-      });
-  } else if (d.ptog) {
-    PO[d.ptog] = d.open !== "1";
-  } else if (d.a === "paddT") {
+  },
+  saveDay: function (d) {
+    return saveDayEntry(+d.d);
+  },
+  impPlan: function () {
+    importPlanLines(val("pi"));
+  },
+  paddT: function () {
     PADD = !PADD;
-  } else if (d.a === "pimpT") {
+  },
+  pimpT: function () {
     PIMP = !PIMP;
-  } else if (d.a === "addJob2") {
+  },
+  addJob2: function () {
     var jo = readJob("jb_");
     if (!jo) {
       toast(TX("Isi nama job change."), 1);
-      return;
+      return false;
     }
     jo.id = uid();
     S.jobs.push(jo);
     PO.jobs = true;
-  } else if (d.a === "editJob") {
+  },
+  editJob: function (d) {
     JEDIT = d.id;
     PO.jobs = true;
-  } else if (d.a === "cancelJob") {
+  },
+  cancelJob: function () {
     JEDIT = null;
-  } else if (d.a === "saveJob") {
+  },
+  saveJob: function (d) {
     var jo2 = readJob("je_");
     if (!jo2) {
       toast(TX("Isi nama job change."), 1);
-      return;
+      return false;
     }
     S.jobs.forEach(function (x) {
       if (x.id === d.id) Object.assign(x, jo2);
     });
     JEDIT = null;
-  } else if (d.a === "impIdeal") {
-    val("im")
-      .split("\n")
-      .forEach(function (r) {
-        if (r.indexOf("|") < 0) return;
-        var p = r.split("|").map(function (x) {
-            return x.trim();
-          }),
-          dy = +p[0];
-        if (!dy) return;
-        var tip = p.length >= 4 ? p[3] : p[1];
-        if (tip) {
-          S.tips = S.tips || {};
-          S.tips[dy] = tip;
-        }
-      });
-  } else if (d.a === "addCode") {
+  },
+  impIdeal: function () {
+    importTipsLines(val("im"));
+  },
+  addCode: function () {
     var r1 = addCodeObj(val("cn_code"), val("cn_rw"), val("cn_exp"));
     if (r1 < 1) {
       toast(r1 < 0 ? TX("Kode itu sudah ada.") : TX("Isi kode dulu."), 1);
-      return;
+      return false;
     }
-  } else if (d.a === "cbulkT") {
+  },
+  cbulkT: function () {
     CBULK = !CBULK;
-  } else if (d.a === "addCodes") {
+  },
+  addCodes: function () {
     var ok = 0,
       dup = 0;
     val("cn_bulk")
@@ -4861,20 +4843,22 @@ document.addEventListener("click", function (ev) {
       });
     if (!ok) {
       toast(dup ? TX("Semua kode sudah ada.") : TX("Tidak ada kode untuk ditambahkan."), 1);
-      return;
+      return false;
     }
-    PEND = Nn(ok, "kode") + TX(" ditambahkan") + (dup ? " (" + dup + TX(" duplikat dilewati)") : "");
-    PENDT = Date.now();
+    setPend(Nn(ok, "kode") + TX(" ditambahkan") + (dup ? " (" + dup + TX(" duplikat dilewati)") : ""));
     CBULK = false;
-  } else if (d.a === "editCode") {
+  },
+  editCode: function (d) {
     CEDIT = d.id;
-  } else if (d.a === "cancelCode") {
+  },
+  cancelCode: function () {
     CEDIT = null;
-  } else if (d.a === "saveCode") {
+  },
+  saveCode: function (d) {
     var cc = val("ce_code");
     if (!cc) {
       toast(TX("Kode tidak boleh kosong."), 1);
-      return;
+      return false;
     }
     if (
       S.codes.some(function (c) {
@@ -4882,7 +4866,7 @@ document.addEventListener("click", function (ev) {
       })
     ) {
       toast(TX("Kode itu sudah ada."), 1);
-      return;
+      return false;
     }
     S.codes.forEach(function (c) {
       if (c.id === d.id) {
@@ -4893,145 +4877,113 @@ document.addEventListener("click", function (ev) {
       }
     });
     CEDIT = null;
-  } else if (d.a === "delCode") {
-    S.codes = S.codes.filter(function (c) {
-      return c.id !== d.id;
-    });
-  } else if (d.a === "togExp") {
-    S.codes.forEach(function (c) {
-      if (c.id === d.id) {
-        if (c.forced) c.forced = false;
-        else c.forced = true;
-      }
-    });
-  } else if (d.a === "copyCode") {
-    var cx = S.codes.filter(function (c) {
-      return c.id === d.id;
-    })[0];
-    if (cx) {
-      try {
-        navigator.clipboard.writeText(cx.code).then(
-          function () {
-            toast(TX("Kode disalin"));
-          },
-          function () {
-            toast(TX("Gagal menyalin"), 1);
-          },
-        );
-      } catch (e) {
-        toast(TX("Gagal menyalin"), 1);
-      }
-    }
-    return;
-  } else if (d.a === "copyCodes") {
+  },
+  delCode: function (d) {
+    removeById("codes", d.id);
+  },
+  togExp: function (d) {
+    var c = findById(S.codes, d.id);
+    if (c) c.forced = !c.forced;
+  },
+  copyCode: function (d) {
+    var cx = findById(S.codes, d.id);
+    if (cx) copyWithToast(cx.code, TX("Kode disalin"));
+    return false;
+  },
+  copyCodes: function () {
     var actC = S.codes.filter(function (c) {
       return !codeExpired(c);
     });
-    if (!actC.length) return;
-    var txtC = actC
-      .map(function (c) {
-        return c.code;
-      })
-      .join("\n");
-    try {
-      navigator.clipboard.writeText(txtC).then(
-        function () {
-          toast(TX("Kode aktif disalin"));
-        },
-        function () {
-          toast(TX("Gagal menyalin"), 1);
-        },
-      );
-    } catch (e) {
-      toast(TX("Gagal menyalin"), 1);
-    }
-    return;
-  } else if (d.a === "bkcopy") {
-    var bt = document.getElementById("bk");
-    try {
-      navigator.clipboard.writeText(JSON.stringify(backupObj())).then(
-        function () {
-          toast(TX("Backup disalin"));
-        },
-        function () {
-          if (bt) {
-            bt.select();
-            toast(TX("Pilih semua lalu salin manual"), 1);
-          }
-        },
-      );
-    } catch (e) {
-      if (bt) {
-        bt.select();
-        toast(TX("Pilih semua lalu salin manual"), 1);
-      }
-    }
+    if (!actC.length) return false;
+    copyWithToast(
+      actC
+        .map(function (c) {
+          return c.code;
+        })
+        .join("\n"),
+      TX("Kode aktif disalin"),
+    );
+    return false;
+  },
+  bkcopy: function () {
+    copyWithToast(JSON.stringify(backupObj()), TX("Backup disalin"), document.getElementById("bk"));
     markBackup();
-    return;
-  } else if (d.a === "bkacc") {
+    return false;
+  },
+  bkacc: function (d) {
     BKACC = d.k;
-  } else if (d.a === "tbadd") {
+  },
+  tbadd: function () {
     var sp1 = tbSpec();
-    if (!sp1) return;
+    if (!sp1) return false;
     var w1 = document.getElementById("tbw");
     UNSNAP = JSON.stringify(S);
-    PEND = TX("Baris ditambahkan");
-    PENDT = Date.now();
+    setPend(TX("Baris ditambahkan"));
     sp1.add();
     TBSC = [1e9, w1 ? w1.scrollLeft : 0];
-  } else if (d.a === "tbdel") {
+  },
+  tbdel: function (d) {
     var sp2 = tbSpec(),
       r3 = sp2 && sp2.rows[+d.i];
-    if (!r3) return;
+    if (!r3) return false;
     var w2 = document.getElementById("tbw"),
       sn2 = JSON.stringify(S),
       er2 = sp2.del(r3);
     if (er2) {
       toast(TX(er2), 1);
-      return;
+      return false;
     }
     UNSNAP = sn2;
-    PEND = TX("Baris dihapus");
-    PENDT = Date.now();
+    setPend(TX("Baris dihapus"));
     TBSC = [w2 ? w2.scrollTop : 0, w2 ? w2.scrollLeft : 0];
-  } else if (d.a === "opensave") {
+  },
+  opensave: function (d) {
     DLG = { kind: "save", scope: d.k, fb: null };
     dlgOpen();
-    return;
-  } else if (d.a === "openload") {
+    return false;
+  },
+  openload: function () {
     DLG = { kind: "load" };
     LD = { txt: "", stage: 1, err: "", sum: null, ct: null };
     dlgOpen();
-    return;
-  } else if (d.a === "dlgx") {
+    return false;
+  },
+  dlgx: function () {
     dlgClose();
-    return;
-  } else if (d.a === "sv_json") {
+    return false;
+  },
+  sv_json: function () {
     dlFile(".json");
     markBackup();
-    return;
-  } else if (d.a === "sv_txt") {
+    return false;
+  },
+  sv_txt: function () {
     dlFile(".txt");
     markBackup();
-    return;
-  } else if (d.a === "sv_copy") {
+    return false;
+  },
+  sv_copy: function () {
     copyText(JSON.stringify(savePayload()));
     markBackup();
-    return;
-  } else if (d.a === "sv_tsv") {
+    return false;
+  },
+  sv_tsv: function () {
     copyText(tsvText());
-    return;
-  } else if (d.a === "ldprev") {
+    return false;
+  },
+  ldprev: function () {
     var le = document.getElementById("ld_txt");
     if (le) LD.txt = le.value;
     ldPreview();
-    return;
-  } else if (d.a === "ldback") {
+    return false;
+  },
+  ldback: function () {
     LD.stage = 1;
     LD.err = "";
     dlgOpen();
-    return;
-  } else if (d.a === "ldgo") {
+    return false;
+  },
+  ldgo: function () {
     try {
       UNSNAP = JSON.stringify(S);
       var ct3 = importAny(
@@ -5041,61 +4993,70 @@ document.addEventListener("click", function (ev) {
             .trim(),
         ),
       );
-      PEND = catMsg(ct3) || TX("Data dipulihkan");
-      PENDT = Date.now();
+      setPend(catMsg(ct3) || TX("Data dipulihkan"));
       dlgClose();
     } catch (e) {
       LD.err = "Format data tidak dikenali atau tidak lengkap.";
       LD.stage = 1;
       dlgOpen();
-      return;
+      return false;
     }
-  } else if (d.a === "imp") {
-    try {
-      UNSNAP = JSON.stringify(S);
-      var ct0 = importAny(JSON.parse(val("bk")));
-      PEND = catMsg(ct0) || TX("Data dipulihkan");
-      PENDT = Date.now();
-    } catch (e) {
-      toast(TX("Teks backup tidak valid."), 1);
-      return;
-    }
-  } else if (d.a === "impc") {
-    try {
-      UNSNAP = JSON.stringify(S);
-      var ct1 = importAny(JSON.parse(val("bkc2")));
-      PEND = catMsg(ct1) || TX("Data dipulihkan");
-      PENDT = Date.now();
-    } catch (e) {
-      toast(TX("Teks backup tidak valid."), 1);
-      return;
-    }
-  } else if (d.a === "bkcat") {
-    var bt2 = document.getElementById("bkc2");
-    try {
-      navigator.clipboard.writeText(JSON.stringify(catData(BKCAT))).then(
-        function () {
-          toast(TX("Backup disalin"));
-        },
-        function () {
-          if (bt2) {
-            bt2.select();
-            toast(TX("Pilih semua lalu salin manual"), 1);
-          }
-        },
-      );
-    } catch (e) {
-      if (bt2) {
-        bt2.select();
-        toast(TX("Pilih semua lalu salin manual"), 1);
-      }
-    }
+  },
+  imp: function () {
+    return restoreFromJson(val("bk"));
+  },
+  impc: function () {
+    return restoreFromJson(val("bkc2"));
+  },
+  bkcat: function () {
+    copyWithToast(JSON.stringify(catData(BKCAT)), TX("Backup disalin"), document.getElementById("bkc2"));
     markBackup();
-    return;
+    return false;
+  },
+};
+function runClickAction(d) {
+  if (d.tab) {
+    S.tab = d.tab;
+    EDIT = null;
+    SCRT = "day" + tdOf();
+    return true;
   }
-  save();
-  render();
-});
+  if (d.acc) {
+    S.sel = d.acc;
+    S.pall = false;
+    EDIT = null;
+    SCRT = "day" + tdOf();
+    return true;
+  }
+  if (d.delplan) {
+    removeById("plan", d.delplan);
+    return true;
+  }
+  if (d.deljob) {
+    removeById("jobs", d.deljob);
+    return true;
+  }
+  if (d.deltodo) {
+    removeById("todo", d.deltodo);
+    return true;
+  }
+  if (d.tog) {
+    var n = +d.tog;
+    OPEN[n] = !OPEN[n];
+    if (EDIT === n && !OPEN[n]) EDIT = null;
+    return true;
+  }
+  if (d.cal) {
+    CAL.sel = d.cal;
+    return true;
+  }
+  if (d.ptog) {
+    PO[d.ptog] = d.open !== "1";
+    return true;
+  }
+  var fn = CLICK_ACTIONS[d.a];
+  return fn ? fn(d) : true;
+}
 document.addEventListener("change", function (ev) {
   var t = ev.target,
     d = t.dataset,
