@@ -916,15 +916,34 @@ function xpSummaryHtml(a, st) {
     srvDay = diff(a.created, today) + 1,
     etaNext = res.hoursToNext != null ? fmtHours(res.hoursToNext) : "-",
     etaTarget = res.hoursToTarget != null ? fmtHours(res.hoursToTarget) : "-",
+    daysAhead = res.hoursToTarget != null ? Math.ceil(res.hoursToTarget / 24) : null,
     etaDate =
-      res.hoursToTarget != null
-        ? addD(today, Math.ceil(res.hoursToTarget / 24)) +
-          " (Day " +
-          (srvDay + Math.ceil(res.hoursToTarget / 24)) +
-          ")"
-        : "";
+      daysAhead != null ? fdate(addD(today, daysAhead), 1) + " (Day " + (srvDay + daysAhead) + ")" : "-";
   return (
+    '<div class="box" style="padding:10px 12px;margin-top:10px">' +
+    '<div class="in3 sv">' +
+    '<div class="st"><b>' +
+    esc(etaTarget) +
+    '</b><span class="mu">' +
+    TX("Waktu ke Level ") +
+    res.tgt +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    esc(etaDate) +
+    '</b><span class="mu">' +
+    TX("Perkiraan tercapai") +
+    "</span></div>" +
+    '<div class="st"><b>' +
+    esc(etaNext) +
+    '</b><span class="mu">' +
+    TX("Waktu ke level berikutnya") +
+    "</span></div></div></div>" +
     '<div class="stats" style="margin-top:10px">' +
+    '<div class="st"><b>' +
+    res.totalToTarget.toLocaleString(LOC()) +
+    '</b><span class="mu">' +
+    TX("Total XP dibutuhkan") +
+    "</span></div>" +
     '<div class="st"><b>' +
     res.normalXp.toLocaleString(LOC()) +
     '</b><span class="mu">' +
@@ -936,37 +955,10 @@ function xpSummaryHtml(a, st) {
     TX("Season XP dibutuhkan") +
     "</span></div>" +
     '<div class="st"><b>' +
-    res.levels +
-    '</b><span class="mu">' +
-    TX("Target kenaikan level") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    res.season.cap +
-    '</b><span class="mu">' +
-    TX("Cap, lalu Season Lv s/d ") +
-    res.season.max +
-    "</span></div></div>" +
-    '<div class="box" style="padding:10px 12px;margin-top:10px">' +
-    '<div class="in3 sv">' +
-    '<div class="st"><b>' +
     res.nextTotal.toLocaleString(LOC()) +
     '</b><span class="mu">' +
     TX("XP untuk level berikutnya") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    esc(etaNext) +
-    '</b><span class="mu">' +
-    TX("Waktu ke level berikutnya") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    esc(etaTarget) +
-    '</b><span class="mu">' +
-    TX("Waktu ke target level") +
-    "</span></div></div>" +
-    (etaDate
-      ? '<p class="mu" style="margin:6px 0 0">' + TX("Perkiraan tercapai: ") + "<b>" + esc(etaDate) + "</b></p>"
-      : "") +
-    "</div>"
+    "</span></div></div>"
   );
 }
 function vXp() {
@@ -976,9 +968,7 @@ function vXp() {
     "<h2>XP Counter · " +
     esc(a.name) +
     '</h2><p class="mu">' +
-    TX(
-      "Hitung sisa Normal XP dan Season XP menuju target level, estimasi waktu dari Bed XP/jam, serta sinkronisasi Character Points.",
-    ) +
+    TX("Hitung berapa lama untuk mencapai target level berdasarkan XP saat ini dan Bed XP/jam.") +
     '</p><div class="box" style="padding:10px 12px">' +
     '<div class="form"><label class="fl" style="flex:1 1 200px"><span>Season</span><select id="xp_season">' +
     XP_SEASONS.map(function (s) {
@@ -993,33 +983,28 @@ function vXp() {
     '</span><input id="xp_tgt" type="number" min="1" value="' +
     esc(st.targetLv) +
     '"></label></div>' +
-    '<div class="form"><label class="fl" style="flex:1 1 140px"><span>' +
+    '<div class="form"><label class="fl" style="flex:1 1 150px"><span>' +
     (st.useExact ? TX("XP di bar saat ini") : "XP bar %") +
     '</span><input id="' +
     (st.useExact ? "xp_exact" : "xp_pct") +
     '" value="' +
     esc(st.useExact ? st.exactXp : st.xpPct) +
-    '" inputmode="decimal"></label><label class="fl" style="flex:1 1 140px"><span>Character points</span><input id="xp_pts" type="number" min="0" value="' +
-    esc(st.charPts) +
-    '"></label><label class="fl" style="flex:1 1 150px"><span>Bed XP / ' +
+    '" inputmode="decimal"></label><label class="fl" style="flex:1 1 160px"><span>Bed XP / ' +
     TX("jam") +
     '</span><input id="xp_bed" value="' +
     esc(fmtIn(st.bedXpHr || "")) +
-    '" inputmode="decimal" placeholder="mis. 65.5K"></label></div>' +
-    '<div class="form" style="align-items:center"><label class="zone-toggle"><input type="checkbox" id="xp_useExact"' +
-    (st.useExact ? " checked" : "") +
-    "><span>" +
-    TX("Pakai angka XP persis") +
-    '</span></label><span style="flex:1"></span><label class="fl" style="flex:0 1 200px"><span>' +
+    '" inputmode="decimal" placeholder="mis. 65.5K"></label><label class="fl" style="flex:1 1 180px"><span>' +
     TX("Override XP level berikutnya (opsional)") +
     '</span><input id="xp_custom" value="' +
     esc(st.customNextXp ? fmtIn(st.customNextXp) : "") +
     '" inputmode="decimal" placeholder="' +
     TX("otomatis") +
     '"></label></div>' +
-    '<p class="mu" style="margin:2px 0 0">' +
-    TX("Character points mengikuti XP bar %. Mengubah salah satu akan memperbarui yang lain.") +
-    "</p></div>" +
+    '<label class="zone-toggle"><input type="checkbox" id="xp_useExact"' +
+    (st.useExact ? " checked" : "") +
+    "><span>" +
+    TX("Pakai angka XP persis") +
+    '</span></label></div>' +
     '<div id="xp_res">' +
     xpSummaryHtml(a, st) +
     "</div>"
@@ -1095,6 +1080,9 @@ function vPrimo() {
     w.char +
     'pt)</span><input id="pm_charLv" type="number" min="0" value="' +
     esc(st.charLv) +
+    '"></label>' +
+    '<label class="fl" style="flex:1 1 130px"><span>Character points</span><input id="pm_charPts" type="number" min="0" value="' +
+    esc(Math.round(st.charLv * w.char + (+xs.xpPct || 0))) +
     '"></label>' +
     '<label class="fl" style="flex:1 1 110px"><span>Gear (' +
     w.gear +
@@ -5973,8 +5961,15 @@ document.addEventListener("change", function (ev) {
   if (/^pm_/.test(t.id)) {
     var pa = acc(),
       ps = primoState(pa),
-      pf = t.id.slice(3);
-    ps[pf] = Math.max(0, +t.value || 0);
+      pxs = xpState(pa),
+      pf = t.id.slice(3),
+      valNum = Math.max(0, +t.value || 0);
+    if (pf === "charPts") {
+      ps.charLv = Math.floor(valNum / PRIMOSTAR_CFG.weights.char);
+      pxs.xpPct = Math.round((valNum % PRIMOSTAR_CFG.weights.char) * 10) / 10;
+    } else {
+      ps[pf] = valNum;
+    }
     save();
     render();
     return;

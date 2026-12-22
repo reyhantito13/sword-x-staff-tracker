@@ -520,6 +520,11 @@ var EN = {
   "Daily buys (poin/hari)": "Daily buys (pts/day)",
   "Target Primostar": "Target Primostars",
   "Tambahan proyeksi: Bed +": "Projected additions: Bed +",
+  "Hitung berapa lama untuk mencapai target level berdasarkan XP saat ini dan Bed XP/jam.":
+    "Calculate how long it takes to reach your target level based on current XP and Bed XP/hour.",
+  "Waktu ke Level": "Time to Level",
+  "Perkiraan tercapai": "Estimated arrival",
+  "Total XP dibutuhkan": "Total XP needed",
 };
 function TX(s) {
   if (LANG !== "en") return s;
