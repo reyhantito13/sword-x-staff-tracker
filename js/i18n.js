@@ -525,6 +525,7 @@ var EN = {
   "Waktu ke Level": "Time to Level",
   "Perkiraan tercapai": "Estimated arrival",
   "Total XP dibutuhkan": "Total XP needed",
+  "Target terdekat (Dungeon / Job)": "Upcoming targets (Dungeon / Job)",
 };
 function TX(s) {
   if (LANG !== "en") return s;

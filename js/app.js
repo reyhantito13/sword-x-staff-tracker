@@ -539,7 +539,6 @@ function tabs() {
     ["all", TX("Semua akun")],
     ["prog", TX("Progres")],
     ["xp", "XP Counter"],
-    ["primo", "Primostar"],
     ["cal", TX("Kalender")],
     ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
@@ -910,6 +909,83 @@ function fmtHours(h) {
   parts.push(mins + " m");
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
+function xpEtaInfo(a, targetLv) {
+  var st = xpState(a);
+  if (!(st.bedXpHr > 0) || targetLv <= st.curLv) return null;
+  var res = calcXpPlan(Object.assign({}, st, { targetLv: targetLv }));
+  if (res.hoursToTarget == null) return null;
+  var days = Math.ceil(res.hoursToTarget / 24),
+    srvDay = diff(a.created, gd()) + 1;
+  return {
+    hours: res.hoursToTarget,
+    text: fmtHours(res.hoursToTarget),
+    day: srvDay + days,
+  };
+}
+function xpUpcomingTargets(a) {
+  var st = xpState(a),
+    cur = st.curLv,
+    out = [];
+  S.plan
+    .filter(function (p) {
+      return p.type === "dungeon" && p.lv > cur;
+    })
+    .sort(function (x, y) {
+      return x.lv - y.lv;
+    })
+    .slice(0, 2)
+    .forEach(function (p) {
+      out.push({ kind: "dungeon", label: "Dungeon: " + p.name, lv: p.lv });
+    });
+  S.jobs
+    .filter(function (j) {
+      return j.lv > cur;
+    })
+    .sort(function (x, y) {
+      return x.lv - y.lv;
+    })
+    .slice(0, 2)
+    .forEach(function (j) {
+      out.push({ kind: "job", label: j.name, lv: j.lv });
+    });
+  return out.sort(function (x, y) {
+    return x.lv - y.lv;
+  });
+}
+function xpAccountEtaHtml(a) {
+  var st = xpState(a);
+  if (!(st.bedXpHr > 0)) return "";
+  var nextEta = xpEtaInfo(a, st.curLv + 1),
+    targets = xpUpcomingTargets(a),
+    h = '<div style="margin-top:6px">';
+  if (nextEta) {
+    h +=
+      '<div class="ms"><span class="mu">XP</span> <b>Lv ' +
+      (st.curLv + 1) +
+      '</b> <span class="tag live">' +
+      esc(nextEta.text) +
+      '</span> <span class="mu">(' +
+      fmt(st.bedXpHr) +
+      "/j)</span></div>";
+  }
+  targets.forEach(function (t) {
+    var eta = xpEtaInfo(a, t.lv);
+    if (!eta) return;
+    h +=
+      '<div class="ms ' +
+      t.kind +
+      '"><span class="mu">ETA Lv ' +
+      t.lv +
+      "</span> <b>" +
+      esc(t.label) +
+      '</b> <span class="tag warn">' +
+      esc(eta.text) +
+      " · Day " +
+      eta.day +
+      "</span></div>";
+  });
+  return h + "</div>";
+}
 function xpSummaryHtml(a, st) {
   var res = calcXpPlan(st),
     today = gd(),
@@ -1007,7 +1083,32 @@ function vXp() {
     '</span></label></div>' +
     '<div id="xp_res">' +
     xpSummaryHtml(a, st) +
-    "</div>"
+    "</div>" +
+    (function () {
+      var targets = xpUpcomingTargets(a);
+      if (!targets.length) return "";
+      return (
+        '<div class="box" style="padding:10px 12px;margin-top:10px"><b>' +
+        TX("Target terdekat (Dungeon / Job)") +
+        '</b><div class="form" style="margin-top:6px">' +
+        targets
+          .map(function (t) {
+            var eta = xpEtaInfo(a, t.lv);
+            return (
+              '<button class="btn o" data-a="xpSetTarget" data-lv="' +
+              t.lv +
+              '">' +
+              esc(t.label) +
+              " (Lv " +
+              t.lv +
+              (eta ? " · " + esc(eta.text) : "") +
+              ")</button>"
+            );
+          })
+          .join("") +
+        "</div></div>"
+      );
+    })()
   );
 }
 function primoDaysLeftDefault(a) {
@@ -1703,7 +1804,7 @@ function vAll() {
           '</b><span class="mu">Dawnium</span></div></div>';
       var rd = ready(a, td),
         tdy = "";
-      h += rd;
+      h += rd + xpAccountEtaHtml(a);
       var op = S.plan
         .filter(function (p) {
           return (
@@ -5093,7 +5194,6 @@ function render() {
       setup: vSetup,
       prog: vProg,
       xp: vXp,
-      primo: vPrimo,
       todo: vTodo,
       codes: vCodes,
       plan: vPlan,
@@ -5772,6 +5872,10 @@ var CLICK_ACTIONS = {
     copyWithToast(JSON.stringify(catData(BKCAT)), TX("Backup disalin"), document.getElementById("bkc2"));
     markBackup();
     return false;
+  },
+  xpSetTarget: function (d) {
+    var xs = xpState(acc());
+    xs.targetLv = Math.max(xs.curLv, +d.lv || xs.curLv);
   },
 };
 function runClickAction(d) {
