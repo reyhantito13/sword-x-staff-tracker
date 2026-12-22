@@ -659,7 +659,9 @@ function fdate(s, lg) {
       : { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" },
   );
 }
-var TRENDM = "cp";
+var TRENDM = "cp",
+  ALLVIEW = "compact",
+  RTOP = false;
 function progTrendHtml(a) {
   var logs = S.log[a.id] || {},
     pts = Object.keys(logs)
@@ -1019,36 +1021,17 @@ function xpUpcomingTargets(a) {
 function xpAccountEtaHtml(a) {
   var st = xpState(a);
   if (!(st.bedXpHr > 0)) return "";
-  var nextEta = xpEtaInfo(a, st.curLv + 1),
-    targets = xpUpcomingTargets(a),
-    h = '<div style="margin-top:6px">';
-  if (nextEta) {
-    h +=
-      '<div class="ms"><span class="mu">XP</span> <b>Lv ' +
-      (st.curLv + 1) +
-      '</b> <span class="tag live">' +
-      esc(nextEta.text) +
-      '</span> <span class="mu">(' +
-      fmt(st.bedXpHr) +
-      "/j)</span></div>";
+  var h = '<details class="zone-regions all-eta"' + (ALLVIEW === "full" ? " open" : "") +
+    '><summary>ETA · ' + TX("10 level berikutnya") + '</summary><div style="margin-top:6px">';
+  for (var i = 1; i <= 10; i++) {
+    var targetLv = st.curLv + i,
+      eta = xpEtaInfo(a, targetLv);
+    if (!eta) continue;
+    h += '<div class="ms"><span class="mu">ETA Lv ' + targetLv +
+      '</span> <span class="tag ' + (i === 1 ? "live" : "warn") + '">' +
+      esc(eta.text) + " · Day " + eta.day + "</span></div>";
   }
-  targets.forEach(function (t) {
-    var eta = xpEtaInfo(a, t.lv);
-    if (!eta) return;
-    h +=
-      '<div class="ms ' +
-      t.kind +
-      '"><span class="mu">ETA Lv ' +
-      t.lv +
-      "</span> <b>" +
-      esc(t.label) +
-      '</b> <span class="tag warn">' +
-      esc(eta.text) +
-      " · Day " +
-      eta.day +
-      "</span></div>";
-  });
-  return h + "</div>";
+  return h + "</div></details>";
 }
 function xpSummaryHtml(a, st) {
   var res = calcXpPlan(st),
@@ -1319,7 +1302,11 @@ function vProg() {
   var a = acc(),
     today = gd(),
     td = diff(a.created, today) + 1,
-    h = "";
+    h =
+      '<div class="form prog-jump" style="align-items:center;margin-bottom:10px">' +
+      '<button class="ib" data-a="goto" title="' + TX("Ke hari ini") + '">' + TX("⌂ Hari ini") + '</button>' +
+      '<span style="flex:1"></span><input class="s" id="jd" type="number" min="1" placeholder="Day" style="width:80px">' +
+      '<button class="ib" data-a="jump" title="' + TX("Lompat ke Day") + '" aria-label="' + TX("Lompat ke Day") + '">→</button></div>';
   var nx = S.plan
     .filter(function (p) {
       return p.type === "region" && catOf(p) === "region" && p.day > td;
@@ -1403,16 +1390,6 @@ function vProg() {
   if (latestBaseCp != null)
     h += '<p class="mu">' + TX("Base CP (Permanent) terakhir: ") + "<b>" + fmt(latestBaseCp) + "</b></p>";
   h += progTrendHtml(a) + seasonCompareHtml(a, td);
-  h +=
-    '<div class="form" style="align-items:center"><button class="ib" data-a="goto" title="' +
-    TX("Ke hari ini") +
-    '">' +
-    TX("⌂ Hari ini") +
-    '</button><span style="flex:1"></span><input class="s" id="jd" type="number" min="1" placeholder="Day" style="width:80px"><button class="ib" data-a="jump" title="' +
-    TX("Lompat ke Day") +
-    '" aria-label="' +
-    TX("Lompat ke Day") +
-    '">→</button></div>';
   var sd = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
     to = Math.max(td, 0) + Math.max(S.ahead, 14),
     from = Math.max(sd, Math.max(td, 0) - 30 - (S.more || 0));
@@ -1518,22 +1495,16 @@ function vCal() {
       (fl ? '<span style="color:var(--ok)">✓</span>' : "") +
       "</div>" +
       (d >= 1 ? '<div class="mu" style="font-size:10px">D' + d + "</div>" : "") +
-      ss
-        .map(function (x) {
-          return (
-            '<div class="ch" style="font-weight:600"><i style="background:var(--mu)"></i><span>' +
-            esc(x.name) +
-            "</span></div>"
-          );
-        })
-        .join("") +
+      '<div class="cal-events">' +
+      (ss.length ? '<i class="cal-dot" style="background:var(--mu)" title="' + esc(ss.map(function (x) { return x.name; }).join(", ")) + '"></i>' : "") +
       it
-        .slice(0, 3)
+        .slice(0, 5)
         .map(function (x) {
-          return '<div class="ch"><i style="background:' + CC[x.t] + '"></i><span>' + esc(x.n) + "</span></div>";
+          return '<i class="cal-dot" style="background:' + CC[x.t] + '" title="' + esc((TY[x.t] || "Job change") + ": " + x.n) + '"></i>';
         })
         .join("") +
-      (it.length > 3 ? '<div class="mu" style="font-size:10px">+' + (it.length - 3) + "</div>" : "") +
+      (it.length > 5 ? '<span class="cal-count">+' + (it.length - 5) + "</span>" : "") +
+      "</div>" +
       "</div>";
   }
   h += "</div>";
@@ -1788,7 +1759,21 @@ function vAll() {
       TX("Ringkasan hari ini") +
       '</h2><p class="mu">' +
       TX("Ketuk ✎ untuk memperbarui CP, level, Dawnium, dan currency region. Nilai awal diambil dari data terakhir.") +
-      "</p>";
+      '</p><div class="form" style="align-items:center"><label class="fl"><span>' +
+      TX("Tampilan semua akun") +
+      '</span><select id="allView"><option value="compact"' +
+      (ALLVIEW === "compact" ? " selected" : "") +
+      ">" +
+      TX("Ringkas") +
+      '</option><option value="full"' +
+      (ALLVIEW === "full" ? " selected" : "") +
+      ">" +
+      TX("Lengkap") +
+      '</option><option value="minimal"' +
+      (ALLVIEW === "minimal" ? " selected" : "") +
+      ">" +
+      TX("Minimal") +
+      "</option></select></label></div>";
   if (!S.bk || diff(S.bk, gd()) >= 7)
     h +=
       '<div class="ban"><div class="mu">' +
@@ -1868,7 +1853,7 @@ function vAll() {
           '</b><span class="mu">Dawnium</span></div></div>';
       var rd = ready(a, td),
         tdy = "";
-      h += rd + xpAccountEtaHtml(a);
+      if (ALLVIEW !== "minimal") h += rd + xpAccountEtaHtml(a);
       var op = S.plan
         .filter(function (p) {
           return (
@@ -1926,10 +1911,13 @@ function vAll() {
           (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
           "</div>";
       });
-      h += ed ? tdy : upCur(a, td, tdy);
-      h += stamHtml(td);
-      h += dailyChecklistHtml(a);
-      h += todoQuick(a, ed);
+      if (ALLVIEW === "full") {
+        h += ed ? tdy : upCur(a, td, tdy);
+        h += stamHtml(td);
+        h += dailyChecklistHtml(a);
+      } else if (ALLVIEW === "compact") {
+        h += ed ? tdy : upCur(a, td, tdy);
+      }
     }
     h += "</div>";
   });
@@ -5264,6 +5252,10 @@ function render() {
       set: vSet,
     }[S.tab] || vProg
   )();
+    if (RTOP) {
+      RTOP = false;
+      window.scrollTo(0, 0);
+    }
   if (TBSC) {
     var tw = document.getElementById("tbw");
     if (tw) {
@@ -5682,7 +5674,7 @@ var CLICK_ACTIONS = {
     return saveQuickEntry(d.id);
   },
   goto: function () {
-    SCRT = "day" + tdOf();
+    revealDay(tdOf());
   },
   jump: function () {
     var n2 = +val("jd");
@@ -5946,7 +5938,8 @@ function runClickAction(d) {
   if (d.tab) {
     S.tab = d.tab;
     EDIT = null;
-    SCRT = "day" + tdOf();
+    SCRT = d.tab === "prog" ? null : "day" + tdOf();
+    RTOP = d.tab === "prog";
     return true;
   }
   if (d.acc) {
@@ -6010,6 +6003,11 @@ document.addEventListener("change", function (ev) {
     return;
   } else if (t.id === "bkAccount") {
     BKACCOUNT = t.value;
+    render();
+    return;
+  }
+  if (t.id === "allView") {
+    ALLVIEW = t.value;
     render();
     return;
   }

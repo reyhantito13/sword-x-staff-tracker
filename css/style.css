@@ -538,6 +538,26 @@ textarea {
   background: var(--bd);
   outline: 2px solid var(--mu);
 }
+.cal-events {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 14px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.cal-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.cal-count {
+  font-size: 10px;
+  color: var(--mu);
+  line-height: 1;
+}
 .cn {
   display: flex;
   justify-content: space-between;
