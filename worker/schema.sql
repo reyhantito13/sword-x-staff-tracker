@@ -1,0 +1,52 @@
+-- Cloudflare D1 Schema for Sword x Staff Progression Tracker
+
+CREATE TABLE IF NOT EXISTS public_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public_schedules (
+  id TEXT PRIMARY KEY,
+  day INTEGER NOT NULL,
+  end_day INTEGER NOT NULL DEFAULT 0,
+  every INTEGER NOT NULL DEFAULT 0,
+  until_day INTEGER NOT NULL DEFAULT 0,
+  type TEXT NOT NULL,
+  name TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  lv INTEGER NOT NULL DEFAULT 0,
+  tiers_json TEXT,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public_jobs (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  day INTEGER NOT NULL DEFAULT 0,
+  lv INTEGER NOT NULL DEFAULT 0,
+  req TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public_codes (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  reward TEXT NOT NULL DEFAULT '',
+  exp TEXT NOT NULL DEFAULT '',
+  forced INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS public_tips (
+  day INTEGER PRIMARY KEY,
+  tip TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_sync (
+  sync_id TEXT PRIMARY KEY,
+  pin_hash TEXT NOT NULL,
+  payload_json TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);

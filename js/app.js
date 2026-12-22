@@ -490,7 +490,7 @@ function msgFor(d) {
   if (d.a === "delCode") return TX("Kode dihapus");
   return m[d.a] || null;
 }
-function save() {
+function save(skipSync) {
   S._t = Date.now();
   try {
     localStorage.setItem(K, JSON.stringify(S));
@@ -498,6 +498,7 @@ function save() {
     toast(TX("Gagal menyimpan ke browser"), 1);
     return;
   }
+  if (!skipSync && typeof SxsSync !== "undefined") SxsSync.markDirty();
   if (PEND && Date.now() - PENDT < 300) {
     UNDOS = UNSNAP;
     toast(PEND, 0, !!UNDOS);

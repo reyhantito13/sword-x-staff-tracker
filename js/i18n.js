@@ -483,6 +483,27 @@ var EN = {
   "Waktu ke level berikutnya": "Time to next level",
   "Waktu ke target level": "Time to target level",
   "Perkiraan tercapai: ": "Estimated arrival: ",
+  "Opsional: hubungkan ke Cloudflare Worker + D1 untuk sinkronisasi jadwal/kode publik dan backup akun offline-first.":
+    "Optional: connect to a Cloudflare Worker + D1 to sync public schedules/codes and offline-first account backups.",
+  "Simpan pengaturan sync": "Save sync settings",
+  "Sinkronkan data publik": "Sync public data",
+  "Unggah ke Cloud": "Upload to Cloud",
+  "Unduh dari Cloud": "Download from Cloud",
+  "Data publik: ": "Public data: ",
+  "Akun: ": "Account: ",
+  "Ada perubahan belum diunggah": "Pending local changes",
+  "Pengaturan sync tersimpan": "Sync settings saved",
+  "Isi URL Worker API dulu.": "Enter the Worker API URL first.",
+  "Data publik sudah terbaru": "Public data is already up to date",
+  "Data publik disinkronkan": "Public data synced",
+  "Gagal sinkronisasi data publik": "Failed to sync public data",
+  "Lengkapi URL API, Sync ID, dan PIN dulu.": "Fill in API URL, Sync ID, and PIN first.",
+  "Konflik: data di cloud lebih baru. Unduh dari cloud dulu.": "Conflict: cloud data is newer. Download from cloud first.",
+  "Data akun diunggah ke cloud": "Account data uploaded to cloud",
+  "Gagal mengunggah ke cloud": "Failed to upload to cloud",
+  "Belum ada data di cloud untuk Sync ID ini.": "No cloud data found for this Sync ID.",
+  "Data akun dipulihkan dari cloud": "Account data restored from cloud",
+  "Gagal mengunduh dari cloud": "Failed to download from cloud",
 };
 function TX(s) {
   if (LANG !== "en") return s;

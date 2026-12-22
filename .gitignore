@@ -1,0 +1,22 @@
+# Secrets & environment variables
+.env
+.env.*
+.dev.vars
+worker/.dev.vars
+
+# Cloudflare Wrangler & dependencies
+.wrangler/
+worker/.wrangler/
+node_modules/
+worker/node_modules/
+
+# Personal tracker backups
+sxs-*.json
+sxs-*.txt
+
+# Local workspace & OS files
+.freebuff/
+.cloud-attachments/
+docs/CLOUDFLARE_MIGRATION.md
+.DS_Store
+Thumbs.db
