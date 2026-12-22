@@ -219,6 +219,7 @@ function mergeIn(o) {
         ? S.accounts[0].id
         : cur.sel;
   seedCodes();
+  seedDailyTasks();
   migrate();
 }
 function seedCodes() {
@@ -249,6 +250,127 @@ function seedCodes() {
   });
 }
 seedCodes();
+var DEDIT = null;
+function seedDailyTasks() {
+  S.dailyTasks = S.dailyTasks || [];
+  S.dailyDone = S.dailyDone || {};
+  if (S.seedD) return;
+  S.seedD = 1;
+  [
+    { id: "dt_conquest", name: "Conquest", time: "19:00" },
+    { id: "dt_akane", name: "Klaim stamina Akane", time: "" },
+    { id: "dt_dungeon", name: "Daily Dungeon", time: "" },
+    { id: "dt_boss", name: "Guild Boss", time: "" },
+  ].forEach(function (t) {
+    S.dailyTasks.push(t);
+  });
+}
+seedDailyTasks();
+function dailyDoneMap(accId) {
+  var rec = (S.dailyDone || {})[accId];
+  return rec && rec.date === gd() && rec.done ? rec.done : {};
+}
+function dailyTimeTag(timeStr, isDone) {
+  var m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
+  if (!m) return "";
+  var hh = +m[1],
+    mm = +m[2],
+    label = (hh < 10 ? "0" : "") + hh + ":" + m[2] + " WIB";
+  if (isDone) return ' <span class="tag">' + label + "</span>";
+  var wib = new Date(Date.now() + 7 * 36e5),
+    nowMin = wib.getUTCHours() * 60 + wib.getUTCMinutes(),
+    toSrv = function (x) {
+      return (x - 360 + 1440) % 1440;
+    },
+    diffMin = toSrv(hh * 60 + mm) - toSrv(nowMin);
+  if (diffMin > 0) {
+    var dh = Math.floor(diffMin / 60),
+      dm = diffMin % 60;
+    return (
+      ' <span class="tag warn">' +
+      label +
+      " · " +
+      (dh ? dh + TX(" j ") : "") +
+      dm +
+      TX(" m lagi") +
+      "</span>"
+    );
+  }
+  return ' <span class="tag live">' + label + " · " + TX("Aktif / lewat") + "</span>";
+}
+function dailyChecklistHtml(a) {
+  var tasks = S.dailyTasks || [],
+    doneMap = dailyDoneMap(a.id),
+    editing = DEDIT === a.id,
+    doneN = tasks.filter(function (t) {
+      return !!doneMap[t.id];
+    }).length;
+  if (!tasks.length && !editing) return "";
+  var h =
+    '<div class="daily-box"><div class="daily-head"><span class="mu">' +
+    TX("Daily checklist") +
+    " (" +
+    doneN +
+    "/" +
+    tasks.length +
+    ") · " +
+    TX("Reset 06:00 WIB") +
+    '</span><button class="ib" data-a="editDaily" data-id="' +
+    a.id +
+    '" title="' +
+    TX(editing ? "Tutup" : "Atur daily checklist") +
+    '" aria-label="' +
+    TX(editing ? "Tutup" : "Atur daily checklist") +
+    '">' +
+    (editing ? "✕" : "✎") +
+    "</button></div>";
+  h += tasks
+    .map(function (t) {
+      var checked = !!doneMap[t.id];
+      return (
+        '<div class="row"><label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer"><input type="checkbox" data-daily-done="' +
+        esc(t.id) +
+        '" data-ac="' +
+        esc(a.id) +
+        '"' +
+        (checked ? " checked" : "") +
+        ' style="width:20px;height:20px"><span class="t"' +
+        (checked ? ' style="text-decoration:line-through;color:var(--mu)"' : "") +
+        ">" +
+        esc(TX(t.name)) +
+        dailyTimeTag(t.time, checked) +
+        "</span></label>" +
+        (editing
+          ? '<button class="ib" data-a="delDaily" data-id="' +
+            esc(t.id) +
+            '" title="' +
+            TX("Hapus") +
+            '" aria-label="' +
+            TX("Hapus") +
+            '">✕</button>'
+          : "") +
+        "</div>"
+      );
+    })
+    .join("");
+  if (editing) {
+    h +=
+      '<div class="form" style="margin:6px 0 0"><input type="text" id="dt_name_' +
+      a.id +
+      '" placeholder="' +
+      TX("Tambah daily task") +
+      '"><input type="time" id="dt_time_' +
+      a.id +
+      '" style="width:120px"><button class="ib" data-a="addDaily" data-id="' +
+      a.id +
+      '" title="' +
+      TX("Tambah") +
+      '" aria-label="' +
+      TX("Tambah") +
+      '">+</button></div>';
+  }
+  return h + "</div>";
+}
 var PEND = null,
   PENDT = 0,
   TT = null,
@@ -356,6 +478,8 @@ function msgFor(d) {
     clearDone: TX("To-do selesai dihapus"),
     checkZones: TX("Area yang tampil ditandai dibuka"),
     uncheckZones: TX("Area yang tampil ditandai belum dibuka"),
+    addDaily: TX("Daily task ditambahkan"),
+    delDaily: TX("Daily task dihapus"),
   };
   if (d.delplan) return TX("Jadwal dihapus");
   if (d.deljob) return TX("Job change dihapus");
@@ -1105,6 +1229,7 @@ function vAll() {
       });
       h += ed ? tdy : upCur(a, td, tdy);
       h += stamHtml(td);
+      h += dailyChecklistHtml(a);
       h += todoQuick(a, ed);
     }
     h += "</div>";
@@ -3173,17 +3298,58 @@ var ELEMENT_GATE_TYPES = ["Wind Gate", "Water Gate", "Darkness Gate", "Light Gat
   ZT = "",
   ZO = "all",
   ZQ = "",
+  ZLV = false,
+  ZREG = false,
   TOOLS = ["Power", "Vine", "Key", "Drill", "Challenge Stele", "Power Gate", "Elemental Gate", "Sealed Pillar", "Rank Gate", "Trait Stele"],
   RES = { Vine: "Withering Potion", Key: "Gateway Key", Drill: "Magic Drill" };
-function zoneMatchesFilters(z, opened) {
+function zoneFilterCtx(a) {
+  return { lv: last(a.id, "lv"), openRegions: regionFor(a) };
+}
+function zoneMatchesFilters(z, opened, ctx) {
   var isOpen = !!opened[z.id],
+    c = ctx || zoneFilterCtx(acc()),
     haystack = [z.name, z.region, z.type, z.level, z.unlock, z.reward].join(" ").toLowerCase();
+  if (ZLV && (c.lv == null || (z.level != null && z.level > c.lv))) return false;
+  if (ZREG && c.openRegions.indexOf(z.region) < 0) return false;
   return (
     (!ZF || z.region === ZF) &&
     (!ZT || (ZT === "Element Gate" ? ELEMENT_GATE_TYPES.indexOf(z.type) >= 0 : z.type === ZT)) &&
     (ZO === "all" || (ZO === "opened" ? isOpen : !isOpen)) &&
     (!ZQ || haystack.indexOf(ZQ.toLowerCase()) >= 0)
   );
+}
+function zoneRewardSummary(zones, opened) {
+  var totals = {},
+    order = [];
+  zones.forEach(function (z) {
+    if (!opened[z.id]) return;
+    var r = String(z.reward || "").trim();
+    if (!r || r === "—" || r === "-") return;
+    var m = /^\+(\d+(?:\.\d+)?)(%?)\s+(.+)$/.exec(r);
+    if (m) {
+      var key = "pct:" + m[2] + ":" + m[3];
+      if (!totals[key]) {
+        totals[key] = { label: m[3], unit: m[2], val: 0, isSum: true };
+        order.push(key);
+      }
+      totals[key].val += +m[1];
+      return;
+    }
+    var plainKey = "raw:" + r;
+    if (!totals[plainKey]) {
+      totals[plainKey] = { label: r, count: 0, isSum: false };
+      order.push(plainKey);
+    }
+    totals[plainKey].count += 1;
+  });
+  return order.map(function (k) {
+    var it = totals[k];
+    if (it.isSum) {
+      var v = Math.round(it.val * 100) / 100;
+      return "+" + v + it.unit + " " + it.label;
+    }
+    return it.count > 1 ? it.label + " ×" + it.count : it.label;
+  });
 }
 function latestRegion(a) {
   var td = diff(a.created, gd()) + 1,
@@ -3234,12 +3400,14 @@ function vTodo() {
       types.push(filterType);
     }
   });
-  var openedN = zones.filter(function (z) {
+  var ctx = zoneFilterCtx(a),
+    openedN = zones.filter(function (z) {
       return !!opened[z.id];
     }).length,
     filtered = zones.filter(function (z) {
-      return zoneMatchesFilters(z, opened);
-    });
+      return zoneMatchesFilters(z, opened, ctx);
+    }),
+    rewards = zoneRewardSummary(zones, opened);
   var h =
     "<h2>" +
     TX("Area Dibuka") +
@@ -3279,7 +3447,18 @@ function vTodo() {
     (ZO === "not-opened" ? " selected" : "") +
     ">" +
     TX("Belum dibuka") +
-    "</option></select></div>";
+    '</option></select></div><div class="zone-toggles"><label class="zone-toggle"><input type="checkbox" id="zoneLevelFilter"' +
+    (ZLV ? " checked" : "") +
+    "><span>" +
+    TX("Level cukup") +
+    (ctx.lv != null ? " (Lv " + ctx.lv + ")" : " (" + TX("Level belum diisi") + ")") +
+    '</span></label><label class="zone-toggle"><input type="checkbox" id="zoneOpenRegionFilter"' +
+    (ZREG ? " checked" : "") +
+    "><span>" +
+    TX("Region terbuka") +
+    " (" +
+    ctx.openRegions.length +
+    ")</span></label></div>";
   if (filtered.length) {
     h += '<div class="form zone-actions">';
     if (ZO !== "opened")
@@ -3313,7 +3492,22 @@ function vTodo() {
       TX("progres area") +
       '"></progress></div>';
   });
-  h += "</details><div class=\"zone-list\">";
+  h += "</details>";
+  if (rewards.length) {
+    h +=
+      '<details class="zone-regions"><summary>' +
+      TX("Ringkasan hadiah patung") +
+      " (" +
+      rewards.length +
+      ')</summary><div class="zone-rewards">' +
+      rewards
+        .map(function (r) {
+          return '<span class="tag live">' + esc(r) + "</span>";
+        })
+        .join("") +
+      "</div></details>";
+  }
+  h += '<div class="zone-list">';
   h += filtered.length
     ? filtered
         .map(function (z) {
@@ -4380,6 +4574,9 @@ function tick() {
   var s = Math.max(0, Math.floor((Date.parse(gd()) + 864e5 - 36e5 - Date.now()) / 1000));
   document.getElementById("clock").textContent =
     "Reset: 06:00 AM WIB (UTC+7) · " + Math.floor(s / 3600) + TX(" j ") + Math.floor((s % 3600) / 60) + TX(" m lagi");
+  if (S.tab === "all" && !QEDIT && !DEDIT) {
+    document.getElementById("view").innerHTML = vAll();
+  }
 }
 function val(id) {
   var e = document.getElementById(id);
@@ -4706,6 +4903,21 @@ var CLICK_ACTIONS = {
       }
     });
     TEDIT = null;
+  },
+  editDaily: function (d) {
+    DEDIT = DEDIT === d.id ? null : d.id;
+  },
+  addDaily: function (d) {
+    var name = val("dt_name_" + d.id);
+    if (!name) {
+      toast(TX("Nama tidak boleh kosong."), 1);
+      return false;
+    }
+    S.dailyTasks = S.dailyTasks || [];
+    S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
+  },
+  delDaily: function (d) {
+    removeById("dailyTasks", d.id);
   },
   editQ: function (d) {
     QEDIT = d.id;
@@ -5160,6 +5372,16 @@ document.addEventListener("change", function (ev) {
     render();
     return;
   }
+  if (t.id === "zoneLevelFilter") {
+    ZLV = t.checked;
+    render();
+    return;
+  }
+  if (t.id === "zoneOpenRegionFilter") {
+    ZREG = t.checked;
+    render();
+    return;
+  }
   if (t.id === "pq") {
     PQ = t.value.trim().toLowerCase();
     render();
@@ -5170,6 +5392,14 @@ document.addEventListener("change", function (ev) {
     S.zoneOpened[S.sel] = S.zoneOpened[S.sel] || {};
     if (t.checked) S.zoneOpened[S.sel][d.zoneOpen] = 1;
     else delete S.zoneOpened[S.sel][d.zoneOpen];
+  } else if (d.dailyDone !== undefined) {
+    var today = gd();
+    S.dailyDone = S.dailyDone || {};
+    if (!S.dailyDone[d.ac] || S.dailyDone[d.ac].date !== today) {
+      S.dailyDone[d.ac] = { date: today, done: {} };
+    }
+    if (t.checked) S.dailyDone[d.ac].done[d.dailyDone] = 1;
+    else delete S.dailyDone[d.ac].done[d.dailyDone];
   } else if (d.todo) {
     (S.todo || []).forEach(function (x) {
       if (x.id === d.todo) x.done = t.checked;

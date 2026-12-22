@@ -446,6 +446,18 @@ var EN = {
   "Syarat buka": "Unlock requirement",
   "Hadiah patung": "Statue reward",
   "Tidak ada area yang cocok dengan filter.": "No areas match these filters.",
+  "Level cukup": "Eligible level",
+  "Level belum diisi": "Level not set",
+  "Region terbuka": "Opened region",
+  "Ringkasan hadiah patung": "Statue reward summary",
+  "Daily checklist": "Daily checklist",
+  "Reset 06:00 WIB": "Resets 06:00 WIB",
+  "Atur daily checklist": "Manage daily checklist",
+  "Tambah daily task": "Add daily task",
+  "Daily task ditambahkan": "Daily task added",
+  "Daily task dihapus": "Daily task deleted",
+  "Aktif / lewat": "Active / passed",
+  "Klaim stamina Akane": "Claim Akane stamina",
 };
 function TX(s) {
   if (LANG !== "en") return s;

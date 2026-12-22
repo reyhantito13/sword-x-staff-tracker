@@ -217,6 +217,41 @@ textarea {
 .zone-filters input[type="search"] {
   flex: 1 1 220px;
 }
+.zone-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 4px 0 8px;
+}
+.zone-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.zone-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.zone-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+.daily-box {
+  margin-top: 8px;
+  border-top: 1px solid var(--bd);
+  padding-top: 6px;
+}
+.daily-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .zone-regions {
   margin: 10px 0;
   padding: 8px 12px;
