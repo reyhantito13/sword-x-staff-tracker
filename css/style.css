@@ -252,6 +252,42 @@ textarea {
   justify-content: space-between;
   gap: 8px;
 }
+.trend-box {
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.trend-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.trend-tabs {
+  display: flex;
+  gap: 4px;
+}
+.trend-tabs button {
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.trend-leg {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
 .zone-regions {
   margin: 10px 0;
   padding: 8px 12px;

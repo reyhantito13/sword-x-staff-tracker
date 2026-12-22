@@ -458,6 +458,12 @@ var EN = {
   "Daily task dihapus": "Daily task deleted",
   "Aktif / lewat": "Active / passed",
   "Klaim stamina Akane": "Claim Akane stamina",
+  "Grafik tren": "Progress trend",
+  "Minimal butuh 2 catatan harian untuk menampilkan grafik.": "At least 2 daily records are needed to show the chart.",
+  "Dungeon baru": "New dungeon",
+  "Perbandingan antar season": "Season comparison",
+  "Base CP (Permanent) terakhir: ": "Latest Base CP (Permanent): ",
+  "Base CP (Permanent, opsional saat awal/akhir season)": "Base CP (Permanent, optional at season start/end)",
 };
 function TX(s) {
   if (LANG !== "en") return s;

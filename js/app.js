@@ -619,6 +619,264 @@ function fdate(s, lg) {
       : { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" },
   );
 }
+var TRENDM = "cp";
+function progTrendHtml(a) {
+  var logs = S.log[a.id] || {},
+    pts = Object.keys(logs)
+      .map(Number)
+      .sort(function (x, y) {
+        return x - y;
+      })
+      .filter(function (d) {
+        var v = logs[d][TRENDM];
+        return v != null && v !== "";
+      })
+      .map(function (d) {
+        return { d: d, v: +logs[d][TRENDM] };
+      });
+  var tabsHtml = [
+    ["cp", "CP"],
+    ["lv", "Level"],
+    ["dw", "Dawnium"],
+  ]
+    .map(function (m) {
+      return (
+        '<button class="btn' +
+        (TRENDM === m[0] ? "" : " o") +
+        '" data-a="trendM" data-k="' +
+        m[0] +
+        '">' +
+        m[1] +
+        "</button>"
+      );
+    })
+    .join("");
+  if (pts.length < 2) {
+    return (
+      '<div class="trend-box"><div class="trend-head"><b>' +
+      TX("Grafik tren") +
+      '</b><div class="trend-tabs">' +
+      tabsHtml +
+      '</div></div><div class="mu">' +
+      TX("Minimal butuh 2 catatan harian untuk menampilkan grafik.") +
+      "</div></div>"
+    );
+  }
+  var minD = pts[0].d,
+    maxD = pts[pts.length - 1].d,
+    spanD = Math.max(1, maxD - minD),
+    minV = pts[0].v,
+    maxV = pts[0].v;
+  pts.forEach(function (p) {
+    if (p.v < minV) minV = p.v;
+    if (p.v > maxV) maxV = p.v;
+  });
+  var spanV = maxV - minV || 1,
+    W = 600,
+    H = 150,
+    px0 = 56,
+    px1 = W - 12,
+    py0 = 12,
+    py1 = H - 16,
+    xOf = function (d) {
+      return px0 + ((d - minD) / spanD) * (px1 - px0);
+    },
+    yOf = function (v) {
+      return py1 - ((v - minV) / spanV) * (py1 - py0);
+    },
+    fmtV = function (v) {
+      return TRENDM === "lv" ? String(Math.round(v)) : fmt(Math.round(v));
+    };
+  var polyPts = pts
+    .map(function (p) {
+      return xOf(p.d).toFixed(1) + "," + yOf(p.v).toFixed(1);
+    })
+    .join(" ");
+  var areaPts =
+    xOf(pts[0].d).toFixed(1) +
+    "," +
+    py1 +
+    " " +
+    polyPts +
+    " " +
+    xOf(pts[pts.length - 1].d).toFixed(1) +
+    "," +
+    py1;
+  var milestones = {};
+  S.plan.forEach(function (p) {
+    if (p.type === "dungeon" && p.day >= minD && p.day <= maxD) {
+      milestones[p.day] = milestones[p.day] || { color: "var(--rd)", labels: [] };
+      milestones[p.day].labels.push("Dungeon: " + p.name);
+    }
+  });
+  S.jobs.forEach(function (j) {
+    if (j.day >= minD && j.day <= maxD) {
+      milestones[j.day] = milestones[j.day] || { color: "var(--ok)", labels: [] };
+      milestones[j.day].color = "var(--ok)";
+      milestones[j.day].labels.push("Job: " + j.name);
+    }
+  });
+  var grid = [0, 0.5, 1]
+    .map(function (r) {
+      var v = minV + r * spanV,
+        y = yOf(v).toFixed(1);
+      return (
+        '<line x1="' +
+        px0 +
+        '" y1="' +
+        y +
+        '" x2="' +
+        px1 +
+        '" y2="' +
+        y +
+        '" stroke="var(--bd)" stroke-width="1"/>' +
+        '<text x="' +
+        (px0 - 6) +
+        '" y="' +
+        (+y + 3) +
+        '" text-anchor="end" font-size="10" fill="var(--mu)">' +
+        esc(fmtV(v)) +
+        "</text>"
+      );
+    })
+    .join("");
+  var mLines = Object.keys(milestones)
+    .map(function (d) {
+      var x = xOf(+d).toFixed(1),
+        ms = milestones[d];
+      return (
+        '<line x1="' +
+        x +
+        '" y1="' +
+        py0 +
+        '" x2="' +
+        x +
+        '" y2="' +
+        py1 +
+        '" stroke="' +
+        ms.color +
+        '" stroke-dasharray="3,3" stroke-width="1.2"><title>Day ' +
+        d +
+        " · " +
+        esc(ms.labels.join(", ")) +
+        "</title></line>"
+      );
+    })
+    .join("");
+  var dots = pts
+    .map(function (p) {
+      var ms = milestones[p.d],
+        r = ms ? 4 : 2.5,
+        col = ms ? ms.color : "var(--ac)",
+        tip = "Day " + p.d + ": " + fmtV(p.v) + (ms ? " · " + ms.labels.join(", ") : "");
+      return (
+        '<circle cx="' +
+        xOf(p.d).toFixed(1) +
+        '" cy="' +
+        yOf(p.v).toFixed(1) +
+        '" r="' +
+        r +
+        '" fill="' +
+        col +
+        '"><title>' +
+        esc(tip) +
+        "</title></circle>"
+      );
+    })
+    .join("");
+  return (
+    '<div class="trend-box"><div class="trend-head"><b>' +
+    TX("Grafik tren") +
+    '</b><div class="trend-tabs">' +
+    tabsHtml +
+    '</div></div><svg class="trend-svg" viewBox="0 0 ' +
+    W +
+    " " +
+    H +
+    '" role="img" aria-label="' +
+    TX("Grafik tren") +
+    '">' +
+    grid +
+    mLines +
+    '<polygon points="' +
+    areaPts +
+    '" fill="var(--ac)" opacity="0.12"/>' +
+    '<polyline points="' +
+    polyPts +
+    '" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-linejoin="round"/>' +
+    dots +
+    '</svg><div class="trend-leg mu"><span><span style="color:var(--rd)">●</span> ' +
+    TX("Dungeon baru") +
+    ' <span style="color:var(--ok);margin-left:6px">●</span> Job change</span><span>Day ' +
+    minD +
+    " → Day " +
+    maxD +
+    "</span></div></div>"
+  );
+}
+function seasonCompareHtml(a, td) {
+  var seasons = S.plan
+    .filter(function (p) {
+      return p.type === "season" && p.day <= Math.max(td, 1);
+    })
+    .sort(function (x, y) {
+      return x.day - y.day;
+    });
+  if (!seasons.length) return "";
+  var logs = S.log[a.id] || {},
+    days = Object.keys(logs)
+      .map(Number)
+      .sort(function (x, y) {
+        return x - y;
+      });
+  var rows = seasons.map(function (s) {
+    var endD = s.end >= s.day ? s.end : td,
+      inRange = days.filter(function (d) {
+        return d >= s.day && d <= endD;
+      });
+    function firstLast(f) {
+      var vals = inRange
+        .map(function (d) {
+          return logs[d][f];
+        })
+        .filter(function (v) {
+          return v != null && v !== "";
+        });
+      if (!vals.length) return "-";
+      var f1 = f === "lv" ? vals[0] : fmt(vals[0]),
+        f2 = f === "lv" ? vals[vals.length - 1] : fmt(vals[vals.length - 1]);
+      return vals.length === 1 || f1 === f2 ? String(f1) : f1 + " → " + f2;
+    }
+    return (
+      "<tr><td style=\"text-align:left\"><b>" +
+      esc(s.name) +
+      '</b><div class="mu">Day ' +
+      s.day +
+      "–" +
+      endD +
+      " (" +
+      Dn(endD - s.day + 1) +
+      ")</div></td><td>" +
+      esc(firstLast("lv")) +
+      "</td><td>" +
+      esc(firstLast("cp")) +
+      "</td><td>" +
+      esc(firstLast("baseCp")) +
+      "</td><td>" +
+      esc(firstLast("dw")) +
+      "</td></tr>"
+    );
+  });
+  return (
+    '<details class="zone-regions"><summary>' +
+    TX("Perbandingan antar season") +
+    " (" +
+    seasons.length +
+    ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>Dawnium</th></tr></thead><tbody>' +
+    rows.join("") +
+    "</tbody></table></div></details>"
+  );
+}
 function vProg() {
   if (S.pall) return vTbl();
   var a = acc(),
@@ -704,6 +962,10 @@ function vProg() {
       "</b>" +
       (cs.end > cs.day ? " (Day " + cs.day + "–" + cs.end + ")" : "") +
       "</p>";
+  var latestBaseCp = last(a.id, "baseCp");
+  if (latestBaseCp != null)
+    h += '<p class="mu">' + TX("Base CP (Permanent) terakhir: ") + "<b>" + fmt(latestBaseCp) + "</b></p>";
+  h += progTrendHtml(a) + seasonCompareHtml(a, td);
   h +=
     '<div class="form" style="align-items:center"><button class="ib" data-a="goto" title="' +
     TX("Ke hari ini") +
@@ -4208,7 +4470,13 @@ function dayStats(a, d, l, ed) {
       (g("lv") == null ? "" : g("lv")) +
       '" inputmode="numeric"></label><label>Dawnium<input id="e_dw" value="' +
       fmtIn(g("dw")) +
-      '" inputmode="decimal"></label></div><textarea id="e_note" placeholder="' +
+      '" inputmode="decimal"></label></div><label class="fl" style="margin-bottom:6px"><span>' +
+      TX("Base CP (Permanent, opsional saat awal/akhir season)") +
+      '</span><input id="e_baseCp" value="' +
+      fmtIn(l.baseCp) +
+      '" inputmode="decimal" placeholder="' +
+      TX("mis. 180K") +
+      '"></label><textarea id="e_note" placeholder="' +
       TX("Catatan untuk hari berikutnya") +
       '">' +
       esc(l.note || "") +
@@ -4225,7 +4493,10 @@ function dayStats(a, d, l, ed) {
     '</b><span class="mu">Level</span></div><div class="st"><b>' +
     (l.dw != null ? fmt(l.dw) : "-") +
     dayGain(a.id, d, "dw") +
-    '</b><span class="mu">Dawnium</span></div></div>'
+    '</b><span class="mu">Dawnium</span></div></div>' +
+    (l.baseCp != null
+      ? '<div class="mu" style="margin-top:4px">Base CP (Permanent): <b>' + fmt(l.baseCp) + "</b></div>"
+      : "")
   );
 }
 function dayDetail(a, d, l) {
@@ -4759,12 +5030,12 @@ function saveQuickEntry(id) {
 }
 function saveDayEntry(dd) {
   var ac = acc().id,
-    vals = readNumFields("e_", ["cp", "lv", "dw"]);
+    vals = readNumFields("e_", ["cp", "lv", "dw", "baseCp"]);
   if (!vals) {
     toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
     return false;
   }
-  ["cp", "lv", "dw"].forEach(function (f) {
+  ["cp", "lv", "dw", "baseCp"].forEach(function (f) {
     setL(ac, dd, f, vals[f]);
   });
   setL(ac, dd, "note", val("e_note"));
@@ -4849,6 +5120,9 @@ var CLICK_ACTIONS = {
   },
   pf: function (d) {
     PF = d.k;
+  },
+  trendM: function (d) {
+    TRENDM = d.k;
   },
   editPlan: function (d) {
     PEDIT = d.id;
