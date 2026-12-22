@@ -982,24 +982,46 @@ function seasonCompareHtml(a, td) {
   );
 }
 function seasonStartsHtml(a) {
-  var seasons = (S.plan || []).filter(function (p) {
-    var m = /Season\s*(\d+)/i.exec(p.name || "");
-    return p.type === "season" && (parseInt(m && m[1], 10) || 0) >= 2;
-  }).sort(function (x, y) { return x.day - y.day; });
+  var td = diff(a.created, gd()) + 1,
+    seasons = (S.plan || []).filter(function (p) {
+      var isOpen = p.day <= td && (p.end >= p.day ? td <= p.end : td === p.day);
+      return p.type === "season" && isOpen;
+    }).sort(function (x, y) { return x.day - y.day; });
   if (!seasons.length) return "";
   S.seasonStarts = S.seasonStarts || {};
   S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
+  var finalInfo = seasons.map(function (s) {
+    var logs = S.log[a.id] || {},
+      endD = s.end >= s.day ? s.end : td,
+      days = Object.keys(logs).map(Number).filter(function (d) { return d >= s.day && d <= endD; }).sort(function (x, y) { return y - x; }),
+      finalLv = null,
+      finalCp = null;
+    days.some(function (d) {
+      if (finalLv == null && logs[d].lv != null && logs[d].lv !== "") finalLv = logs[d].lv;
+      if (finalCp == null && logs[d].cp != null && logs[d].cp !== "") finalCp = logs[d].cp;
+      return finalLv != null && finalCp != null;
+    });
+    return '<div class="box" style="flex:1 1 220px"><b>' + esc(s.name) + '</b><div class="mu">' +
+      TX("Final Level") + ': <b>' + (finalLv == null ? "-" : esc(finalLv)) + '</b> · ' +
+      TX("Final CP") + ': <b>' + (finalCp == null ? "-" : fmt(finalCp)) + '</b></div></div>';
+  }).join("");
+  var hasBaseline = seasons.some(function (s) {
+    var m = /Season\s*(\d+)/i.exec(s.name || "");
+    return (parseInt(m && m[1], 10) || 0) >= 2;
+  });
   return '<details class="zone-regions"><summary>' + TX("Base Level & CP saat awal season") +
     '</summary><p class="mu">' + TX("Base Level & CP adalah nilai karakter saat season baru dimulai, digunakan sebagai titik awal progression setelah reset. Seasonal power dimulai dari Season 1, jadi field ini tersedia mulai Season 2.") +
-    '</p><div class="form">' + seasons.map(function (s) {
+    '</p>' + (hasBaseline ? '<div class="form">' + seasons.map(function (s) {
+      var m = /Season\s*(\d+)/i.exec(s.name || "");
+      if ((parseInt(m && m[1], 10) || 0) < 2) return "";
       var st = S.seasonStarts[a.id][s.id] || {};
       return '<div class="box" style="flex:1 1 220px"><b>' + esc(s.name) + '</b><div class="in3">' +
         '<label>Base Level<input data-season-start="' + esc(s.id) + '" data-season-field="lv" value="' +
         (st.lv == null ? "" : esc(st.lv)) + '" inputmode="numeric"></label>' +
         '<label>Base CP<input data-season-start="' + esc(s.id) + '" data-season-field="cp" value="' +
         (st.cp == null ? "" : fmtIn(st.cp)) + '" inputmode="decimal"></label></div></div>';
-    }).join("") + "</div><p class=\"mu\">" + TX("Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Perbandingan antar season.") +
-    "</p></details>";
+    }).join("") + "</div>" : "") + '<p class="mu">' + TX("Final Level & CP diambil otomatis dari catatan terakhir season aktif.") +
+    '</p><div class="form">' + finalInfo + "</div></details>";
 }
 function xpState(a) {
   var lv = last(a.id, "lv") || 1;
@@ -1442,9 +1464,6 @@ function vProg() {
       "</b>" +
       (cs.end > cs.day ? " (Day " + cs.day + "–" + cs.end + ")" : "") +
       "</p>";
-  var latestBaseCp = last(a.id, "baseCp");
-  if (latestBaseCp != null)
-    h += '<p class="mu">' + TX("Base CP (Permanent) terakhir: ") + "<b>" + fmt(latestBaseCp) + "</b></p>";
   h += seasonStartsHtml(a) + progTrendHtml(a) + seasonCompareHtml(a, td);
   var sd = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
     to = Math.max(td, 0) + Math.max(S.ahead, 14),
@@ -4967,13 +4986,7 @@ function dayStats(a, d, l, ed) {
       (g("lv") == null ? "" : g("lv")) +
       '" inputmode="numeric"></label><label>Dawnium<input id="e_dw" value="' +
       fmtIn(g("dw")) +
-      '" inputmode="decimal"></label></div><label class="fl" style="margin-bottom:6px"><span>' +
-      TX("Base CP (Permanent, opsional saat awal/akhir season)") +
-      '</span><input id="e_baseCp" value="' +
-      fmtIn(l.baseCp) +
-      '" inputmode="decimal" placeholder="' +
-      TX("mis. 180K") +
-      '"></label><textarea id="e_note" placeholder="' +
+      '" inputmode="decimal"></label></div><textarea id="e_note" placeholder="' +
       TX("Catatan untuk hari berikutnya") +
       '">' +
       esc(l.note || "") +
@@ -4990,10 +5003,7 @@ function dayStats(a, d, l, ed) {
     '</b><span class="mu">Level</span></div><div class="st"><b>' +
     (l.dw != null ? fmt(l.dw) : "-") +
     dayGain(a.id, d, "dw") +
-    '</b><span class="mu">Dawnium</span></div></div>' +
-    (l.baseCp != null
-      ? '<div class="mu" style="margin-top:4px">Base CP (Permanent): <b>' + fmt(l.baseCp) + "</b></div>"
-      : "")
+    '</b><span class="mu">Dawnium</span></div></div>'
   );
 }
 function dayDetail(a, d, l) {
@@ -5533,12 +5543,12 @@ function saveQuickEntry(id) {
 }
 function saveDayEntry(dd) {
   var ac = acc().id,
-    vals = readNumFields("e_", ["cp", "lv", "dw", "baseCp"]);
+    vals = readNumFields("e_", ["cp", "lv", "dw"]);
   if (!vals) {
     toast(TX("Isi angka yang valid, misalnya 36K atau 1.8B."), 1);
     return false;
   }
-  ["cp", "lv", "dw", "baseCp"].forEach(function (f) {
+  ["cp", "lv", "dw"].forEach(function (f) {
     setL(ac, dd, f, vals[f]);
   });
   setL(ac, dd, "note", val("e_note"));
@@ -6019,7 +6029,8 @@ function runClickAction(d) {
     S.sel = d.acc;
     S.pall = false;
     EDIT = null;
-    SCRT = "day" + tdOf();
+    SCRT = null;
+    RTOP = true;
     return true;
   }
   if (d.delplan) {

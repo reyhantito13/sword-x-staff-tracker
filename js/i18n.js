@@ -469,6 +469,8 @@ var EN = {
     "Base Level & CP are your character values at the start of a new season and are used as the progression starting point after reset. Seasonal power starts at Season 1, so these fields are available from Season 2 onward.",
   "Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Perbandingan antar season.":
     "Final Level & CP are fetched automatically from the latest record within each season and shown in the Season comparison table.",
+  "Final Level & CP diambil otomatis dari catatan terakhir season aktif.":
+    "Final Level & CP are fetched automatically from the latest record in the active season.",
   "Semua season": "All seasons",
   "dibanding awal season": "compared with season start",
   "Tampilan semua akun": "All accounts display",
