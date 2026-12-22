@@ -461,14 +461,16 @@ var EN = {
   "Grafik tren": "Progress trend",
   "Minimal butuh 2 catatan harian untuk menampilkan grafik.": "At least 2 daily records are needed to show the chart.",
   "Dungeon baru": "New dungeon",
-  "Perbandingan antar season": "Season comparison",
+  "Season recap": "Season recap",
+  "Dawnium used dihitung dari penurunan saldo Dawnium antar catatan harian dalam season. Angka dapat tidak akurat jika refill, reward, atau Dawnium yang digunakan dan didapat dicatat pada periode yang sama.":
+    "Dawnium used is estimated from decreases in recorded Dawnium balance between days in the season. It may be inaccurate if refills, rewards, or Dawnium spent and received are recorded in the same period.",
   "10 level berikutnya": "Next 10 levels",
   "Base Level & CP saat awal season": "Base Level & CP at season start",
   "Final Level": "Final Level",
   "Base Level & CP adalah nilai karakter saat season baru dimulai, digunakan sebagai titik awal progression setelah reset. Seasonal power dimulai dari Season 1, jadi field ini tersedia mulai Season 2.":
     "Base Level & CP are your character values at the start of a new season and are used as the progression starting point after reset. Seasonal power starts at Season 1, so these fields are available from Season 2 onward.",
-  "Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Perbandingan antar season.":
-    "Final Level & CP are fetched automatically from the latest record within each season and shown in the Season comparison table.",
+  "Final Level & CP diambil otomatis dari catatan terakhir dalam masing-masing season dan ditampilkan pada tabel Season recap.":
+    "Final Level & CP are fetched automatically from the latest record within each season and shown in the Season recap table.",
   "Final Level & CP diambil otomatis dari catatan terakhir season aktif.":
     "Final Level & CP are fetched automatically from the latest record in the active season.",
   "Semua season": "All seasons",

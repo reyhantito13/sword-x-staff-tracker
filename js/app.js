@@ -913,6 +913,17 @@ function seasonCompareHtml(a, td) {
       inRange = days.filter(function (d) {
         return d >= s.day && d <= endD;
       });
+    function dawniumUsed() {
+      var used = 0,
+        previous = null;
+      inRange.forEach(function (d) {
+        var value = logs[d].dw;
+        if (value == null || value === "") return;
+        if (previous != null && previous > value) used += previous - value;
+        previous = value;
+      });
+      return used ? fmt(used) : "0";
+    }
     function firstLast(f) {
       var vals = inRange
         .map(function (d) {
@@ -963,20 +974,21 @@ function seasonCompareHtml(a, td) {
       "</td><td>" +
       esc(finalValue("cp")) +
       "</td><td>" +
-      esc(firstLast("dw")) +
+      esc(dawniumUsed()) +
       "</td></tr>"
     );
   });
   return (
     '<details class="zone-regions"><summary>' +
-    TX("Perbandingan antar season") +
+    TX("Season recap") +
     " (" +
     seasons.length +
-    ')</summary><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>' +
+    ')</summary><p class="mu">' + TX("Dawnium used dihitung dari penurunan saldo Dawnium antar catatan harian dalam season. Angka dapat tidak akurat jika refill, reward, atau Dawnium yang digunakan dan didapat dicatat pada periode yang sama.") +
+    '</p><div class="tbw"><table class="tb"><thead><tr><th>Season</th><th>Level</th><th>CP</th><th>Base CP</th><th>' +
     TX("Final Level") +
     '</th><th>' +
     TX("Final CP") +
-    '</th><th>Dawnium</th></tr></thead><tbody>' +
+    '</th><th>Dawnium used</th></tr></thead><tbody>' +
     rows.join("") +
     "</tbody></table></div></details>"
   );
