@@ -39,4 +39,5 @@ Urutan link CSS di `index.html` dipertahankan:
 - `js/app.js` — **fungsi:** implementasi halaman yang belum dipindahkan dan navigasi/inisialisasi utama.
 - `js/pages/all.js` — **fungsi:** implementasi halaman All accounts (`vAll`), dipisahkan dari `app.js` dan dimuat sebelum `app.js`.
 - `js/pages/progress.js` — **fungsi:** implementasi halaman Progress (`vProg`, trend, table/cards, season groups) dipisahkan dari `app.js` dan dimuat sebelum `app.js`.
-- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> app.js -> sync.js -> intro.js`.
+- `js/pages/xp-counter.js` — **fungsi:** implementasi XP Counter (`xpMaxLevel`, estimasi level/XP, upcoming targets, summary, dan `vXp`) dipisahkan dari `app.js`.
+- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> pages/xp-counter.js -> app.js -> sync.js -> intro.js`.
