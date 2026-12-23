@@ -139,6 +139,18 @@ if (!S || !S.accounts) {
 }
 var SCHEMA_V = 2;
 function migrate() {
+  S.seasonStarts = S.seasonStarts || {};
+  var mirailLegacy = (S.accounts || []).filter(function (a) { return a.id === "a1" || /^Mirail$/i.test(a.name || ""); })[0],
+    season2Legacy = (S.plan || []).filter(function (p) { return p.type === "season" && (/Season\s*2/i.test(p.name || "") || /S2/i.test(p.id || "")); })[0];
+  if (mirailLegacy && season2Legacy) {
+    S.seasonStarts[mirailLegacy.id] = S.seasonStarts[mirailLegacy.id] || {};
+    S.seasonStarts[mirailLegacy.id][season2Legacy.id] = S.seasonStarts[mirailLegacy.id][season2Legacy.id] || {};
+    if (S.seasonStarts[mirailLegacy.id][season2Legacy.id].cp == null)
+      S.seasonStarts[mirailLegacy.id][season2Legacy.id].cp = 1480000;
+    [46,47].forEach(function (day) {
+      if (S.log && S.log[mirailLegacy.id] && S.log[mirailLegacy.id][day]) delete S.log[mirailLegacy.id][day].baseCp;
+    });
+  }
   if (S.v === SCHEMA_V) return;
   S.plan = (S.plan || []).filter(function (x) {
     return x && !/^\d+$/.test(x.name);
@@ -543,10 +555,13 @@ function tabs() {
     ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
     ["plan", TX("Jadwal")],
-    ["setup", TX("Akun")],
+    ["setup", TX("Accounts Backup")],
     ["set", TX("Pengaturan")],
   ];
-  document.getElementById("tabs").innerHTML = T.map(function (t) {
+  document.getElementById("tabs").innerHTML =
+    '<div class="side-brand"><b>Sword x Staff</b><strong>Progression</strong><span class="side-reset" id="clock"></span>' +
+    '<span class="side-storage" id="lsnote">' + TX("Data tersimpan di browser ini.") + "</span></div>" +
+    T.map(function (t) {
     return (
       '<button role="tab" aria-selected="' +
       (S.tab === t[0] ? "true" : "false") +
@@ -608,8 +623,7 @@ function eff(a, d, f) {
   return null;
 }
 function progressionCp(a, d) {
-  var baseCp = d != null ? eff(a, d, "baseCp") : last(a, "baseCp"),
-    cp = d != null ? eff(a, d, "cp") : last(a, "cp");
+  var cp = d != null ? eff(a, d, "cp") : last(a, "cp");
   if (d != null) {
     var seasons = (S.plan || [])
         .filter(function (p) {
@@ -643,8 +657,6 @@ function progressionCp(a, d) {
       return cp == null ? null : cp;
     }
   }
-  if (cp == null) return baseCp;
-  if (baseCp != null) return Math.max(cp, baseCp);
   return cp;
 }
 function seasonStart(a, season) {
@@ -666,9 +678,20 @@ function fdate(s, lg) {
       : { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" },
   );
 }
+function fdateCustom(s) {
+  return new Date(s).toLocaleDateString(
+    LOC(),
+    { day:"numeric", month:"short", year:"numeric", timeZone:"UTC" },
+  );
+}
 var TRENDM = "cp",
   TRENDSEASON = "all",
   ALLVIEW = "compact",
+  PROGVIEW = "table",
+  PROGSORT = "asc",
+  PROGFUTURE = false,
+  PROGSEASONCOLLAPSED = {},
+  PROGFUTURESEASONS = {},
   RTOP = false;
 function progTrendHtml(a) {
   var selectedSeason = TRENDSEASON === "all"
@@ -690,8 +713,8 @@ function progTrendHtml(a) {
         if (selectedSeason && (d < seasonStartDay || d > seasonEnd)) return false;
         if (TRENDM === "cp") {
           var cp = logs[d][TRENDM],
-            baseCp = eff(a.id, d, "baseCp");
-          return (cp != null && cp !== "") || (baseCp != null && !selectedSeason);
+            seasonStartCp = selectedSeason ? (seasonStart(a.id, selectedSeason).cp) : null;
+          return (cp != null && cp !== "") || (seasonStartCp != null && d === selectedSeason.day);
         }
         var v = logs[d][TRENDM];
         return v != null && v !== "";
@@ -732,12 +755,11 @@ function progTrendHtml(a) {
     }).join("");
   if (pts.length < 2) {
     return (
-      '<div class="trend-box"><div class="trend-head"><b>' +
-      TX("Grafik tren") +
-      '</b><div class="trend-tabs">' +
+      '<details class="trend-box prog-trend" open><summary>' + TX("Progress trend") +
+      '</summary><div class="trend-head"><div class="trend-tabs">' +
     tabsHtml + '</div></div><div class="form"><label class="fl"><span>' + TX("Season") +
     '</span><select id="trendSeason">' + seasonOptions + '</select></label></div><div class="mu">' +
-    TX("Minimal butuh 2 catatan harian untuk menampilkan grafik.") + "</div></div>"
+    TX("Minimal butuh 2 catatan harian untuk menampilkan grafik.") + "</div></details>"
     );
   }
   var minD = pts[0].d,
@@ -863,9 +885,8 @@ function progTrendHtml(a) {
     })
     .join("");
   return (
-    '<div class="trend-box"><div class="trend-head"><b>' +
-    TX("Grafik tren") +
-    '</b><div class="trend-tabs">' +
+    '<details class="trend-box prog-trend" open><summary>' + TX("Progress trend") +
+    '</summary><div class="trend-head"><div class="trend-tabs">' +
     tabsHtml +
     '</div></div><div class="form"><label class="fl"><span>' + TX("Season") +
     '</span><select id="trendSeason">' + seasonOptions + '</select></label></div><svg class="trend-svg" viewBox="0 0 ' +
@@ -890,7 +911,7 @@ function progTrendHtml(a) {
     minD +
     " → Day " +
     maxD +
-    "</span></div></div>"
+    "</span></div></details>"
   );
 }
 function seasonCompareHtml(a, td) {
@@ -995,14 +1016,21 @@ function seasonCompareHtml(a, td) {
 }
 function seasonStartsHtml(a) {
   var td = diff(a.created, gd()) + 1,
-    seasons = (S.plan || []).filter(function (p) {
-      var isOpen = p.day <= td && (p.end >= p.day ? td <= p.end : td === p.day);
-      return p.type === "season" && isOpen;
-    }).sort(function (x, y) { return x.day - y.day; });
+    allSeasons = (S.plan || []).filter(function (p) { return p.type === "season"; }).sort(function (x, y) { return x.day - y.day; }),
+    active = allSeasons.filter(function (p) { return p.day <= td && (p.end >= p.day ? td <= p.end : td === p.day); }).sort(function (x,y) { return y.day-x.day; })[0],
+    current = active || allSeasons.filter(function (p) { return p.day <= td; }).sort(function (x,y) { return y.day-x.day; })[0] || allSeasons[0],
+    currentIndex = allSeasons.indexOf(current),
+    seasons = currentIndex > 0 ? [allSeasons[currentIndex-1], current] : (current ? [current] : []);
   if (!seasons.length) return "";
   S.seasonStarts = S.seasonStarts || {};
   S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
-  var finalInfo = seasons.map(function (s) {
+  var finalSeasons = [];
+  allSeasons.forEach(function (s) {
+    if (/Pre[- ]?Season/i.test(s.name || "") || seasons.indexOf(s) >= 0) {
+      if (!/Pre[- ]?Season/i.test(s.name || "") || !finalSeasons.some(function (x) { return /Pre[- ]?Season/i.test(x.name || ""); })) finalSeasons.push(s);
+    }
+  });
+  var finalInfo = finalSeasons.map(function (s) {
     var logs = S.log[a.id] || {},
       endD = s.end >= s.day ? s.end : td,
       days = Object.keys(logs).map(Number).filter(function (d) { return d >= s.day && d <= endD; }).sort(function (x, y) { return y - x; }),
@@ -1029,9 +1057,9 @@ function seasonStartsHtml(a) {
       var st = S.seasonStarts[a.id][s.id] || {};
       return '<div class="box" style="flex:1 1 220px"><b>' + esc(s.name) + '</b><div class="in3">' +
         '<label>Base Level<input data-season-start="' + esc(s.id) + '" data-season-field="lv" value="' +
-        (st.lv == null ? "" : esc(st.lv)) + '" inputmode="numeric"></label>' +
+        (st.lv == null ? "" : esc(st.lv)) + '" inputmode="numeric" placeholder="' + TX("Belum diisi") + '"></label>' +
         '<label>Base CP<input data-season-start="' + esc(s.id) + '" data-season-field="cp" value="' +
-        (st.cp == null ? "" : fmtIn(st.cp)) + '" inputmode="decimal"></label></div></div>';
+        (st.cp == null ? "" : fmtIn(st.cp)) + '" inputmode="decimal" placeholder="' + TX("Belum diisi") + '"></label></div></div>';
     }).join("") + "</div>" : "") + '<p class="mu">' + TX("Final Level & CP diambil otomatis dari catatan terakhir season aktif.") +
     '</p><div class="form">' + finalInfo + "</div></details>";
 }
@@ -1052,6 +1080,19 @@ function xpState(a) {
     };
   }
   return S.xp[a.id];
+}
+function xpCounterConfiguredXp(st) {
+  if (st.useExact) return Math.max(0, +st.exactXp || 0);
+  var nextXp = xpForLevel(st.curLv, +st.customNextXp || 0) || 0;
+  return Math.max(0, (+st.xpPct || 0) * 0.01 * nextXp);
+}
+function resetXpCounter(st, baseXp) {
+  st.counterBaseXp = baseXp == null ? xpCounterConfiguredXp(st) : Math.max(0, +baseXp || 0);
+  st.counterStartedAt = Date.now();
+}
+function xpCounterNow(st, now) {
+  var elapsedHours = Math.max(0, ((now == null ? Date.now() : now) - (+st.counterStartedAt || Date.now())) / 36e5);
+  return Math.max(0, (+st.counterBaseXp || 0) + elapsedHours * (+st.bedXpHr || 0));
 }
 function fmtHours(h) {
   if (h == null || !isFinite(h)) return "-";
@@ -1123,130 +1164,178 @@ function xpAccountEtaHtml(a) {
   }
   return h + "</div></details>";
 }
+function xpMaxLevel(st) {
+  var season = XP_SEASONS.filter(function (s) { return s.id === st.season; })[0] || XP_SEASONS[1];
+  return season.max || 500;
+}
+function xpEstimatedState(st, now) {
+  var legacy = !st.updatedAt,
+    cur = Math.max(1, Math.floor(+st.curLv || 1)),
+    req0 = xpForLevel(cur, +st.customNextXp || 0),
+    baseXp = st.useExact ? Math.max(0, +st.exactXp || 0) : Math.max(0, +st.xpPct || 0) * 0.01 * req0,
+    rate = Math.max(0, +st.bedXpHr || 0),
+    elapsed = legacy || rate <= 0 ? 0 : Math.max(0, ((now == null ? Date.now() : now) - +st.updatedAt) / 36e5),
+    gain = elapsed * rate,
+    lv = cur,
+    xp = baseXp + gain,
+    max = xpMaxLevel(st);
+  while (lv < max) {
+    var req = xpForLevel(lv, lv === cur ? +st.customNextXp || 0 : 0);
+    if (xp < req) break;
+    xp -= req;
+    lv++;
+  }
+  if (lv >= max) xp = Math.min(xp, xpForLevel(max, 0));
+  return { lv: lv, xp: xp, legacy: legacy, gain: gain };
+}
+function xpPlanForEstimated(st, estimated) {
+  var cur = estimated.lv,
+    xp = estimated.xp,
+    target = Math.max(cur + 1, Math.floor(+st.targetLv || cur + 1)),
+    reqNext = xpForLevel(cur, cur === +st.curLv ? +st.customNextXp || 0 : 0),
+    remNext = Math.max(0, reqNext - xp),
+    toTarget = remNext;
+  for (var lv = cur + 1; lv < target; lv++) toTarget += xpForLevel(lv, 0);
+  return { cur: cur, xp: xp, reqNext: reqNext, remNext: remNext, toTarget: Math.max(0, toTarget), target: target };
+}
+function fmtXpDuration(hours) {
+  if (hours == null || !isFinite(hours)) return "-";
+  var total = Math.max(0, Math.round(hours * 60)),
+    days = Math.floor(total / 1440),
+    hrs = Math.floor((total % 1440) / 60),
+    mins = total % 60,
+    parts = [];
+  if (days) parts.push(days + " " + (days === 1 ? TX("hari") : TX("hari")));
+  if (hrs || days) parts.push(hrs + " " + TX("jam"));
+  parts.push(mins + " " + TX("menit"));
+  return parts.join(", ");
+}
+function xpArrival(hours) {
+  if (hours == null || !isFinite(hours)) return "-";
+  var d = new Date(Date.now() + hours * 36e5);
+  return d.toLocaleString(LANG === "id" ? "id-ID" : "en-US", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }) + " WIB";
+}
+function xpTargetPlan(st) {
+  var est = xpEstimatedState(st, Date.now()),
+    plan = xpPlanForEstimated(st, est),
+    rate = Math.max(0, +st.bedXpHr || 0),
+    reached = est.lv >= +st.targetLv;
+  if (reached) {
+    plan.toTarget = 0;
+  }
+  return {
+    est: est,
+    plan: plan,
+    reached: reached,
+    nextHours: rate > 0 ? plan.remNext / rate : null,
+    targetHours: rate > 0 ? plan.toTarget / rate : null,
+  };
+}
+function xpUpcomingItems(st) {
+  var est = xpEstimatedState(st, Date.now()),
+    cur = est.lv,
+    out = [];
+  (S.plan || []).filter(function (p) { return p.type === "dungeon" && +p.lv > cur; }).forEach(function (p) {
+    out.push({ category: "Dungeon", name: p.name, req: +p.lv, rank: null, source: p });
+  });
+  (S.jobs || []).filter(function (j) { return +j.lv > cur; }).forEach(function (j) {
+    out.push({ category: "Job", name: j.name, req: +j.lv, rank: null, source: j });
+  });
+  (typeof ZONES !== "undefined" ? ZONES : []).forEach(function (z) {
+    var level = +z.level || (z.unlock && z.unlock.level_gate) || null,
+      rankText = z.unlock && z.unlock.rank,
+      unlockText = z.unlock_raw || z.unlock || "";
+    if (!level && !rankText) {
+      var lm = String(unlockText).match(/level\s*(\d+)/i);
+      level = lm ? +lm[1] : null;
+    }
+    if (z.type === "Rank Gate" || z.gate_type === "Rank Gate") {
+      if (level && level > cur) out.push({ category: "Rank Ascension", name: z.name, req: level, rank: rankText || unlockText, source: z });
+      else if (!level) out.push({ category: "Rank Ascension", name: z.name, req: null, rank: rankText || unlockText, source: z });
+    } else if (level && level > cur) {
+      out.push({ category: "Opened Area", name: z.name, req: level, rank: null, source: z });
+    }
+  });
+  var nearest = {};
+  out.forEach(function (item) {
+    var key = item.category,
+      current = nearest[key],
+      score = item.req == null ? 1e9 : item.req;
+    if (!current || score < (current.req == null ? 1e9 : current.req)) nearest[key] = item;
+  });
+  return ["Dungeon", "Job", "Rank Ascension", "Opened Area"].filter(function (c) { return nearest[c]; }).map(function (c) { return nearest[c]; });
+}
+function xpRemainingToLevel(st, target) {
+  var result = xpTargetPlan(st),
+    estLv = result.est.lv,
+    estXp = result.est.xp,
+    remaining = 0;
+  if (target <= estLv) return 0;
+  remaining = Math.max(0, xpForLevel(estLv, 0) - estXp);
+  for (var lv = estLv + 1; lv < target; lv++) remaining += xpForLevel(lv, 0);
+  return remaining;
+}
 function xpSummaryHtml(a, st) {
-  var res = calcXpPlan(st),
-    today = gd(),
-    srvDay = diff(a.created, today) + 1,
-    etaNext = res.hoursToNext != null ? fmtHours(res.hoursToNext) : "-",
-    etaTarget = res.hoursToTarget != null ? fmtHours(res.hoursToTarget) : "-",
-    daysAhead = res.hoursToTarget != null ? Math.ceil(res.hoursToTarget / 24) : null,
-    etaDate =
-      daysAhead != null ? fdate(addD(today, daysAhead), 1) + " (Day " + (srvDay + daysAhead) + ")" : "-";
-  return (
-    '<div class="box" style="padding:10px 12px;margin-top:10px">' +
-    '<div class="in3 sv">' +
-    '<div class="st"><b>' +
-    esc(etaTarget) +
-    '</b><span class="mu">' +
-    TX("Waktu ke Level ") +
-    res.tgt +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    esc(etaDate) +
-    '</b><span class="mu">' +
-    TX("Perkiraan tercapai") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    esc(etaNext) +
-    '</b><span class="mu">' +
-    TX("Waktu ke level berikutnya") +
-    "</span></div></div></div>" +
-    '<div class="stats" style="margin-top:10px">' +
-    '<div class="st"><b>' +
-    res.totalToTarget.toLocaleString(LOC()) +
-    '</b><span class="mu">' +
-    TX("Total XP dibutuhkan") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    res.normalXp.toLocaleString(LOC()) +
-    '</b><span class="mu">' +
-    TX("Normal XP dibutuhkan") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    res.seasonXp.toLocaleString(LOC()) +
-    '</b><span class="mu">' +
-    TX("Season XP dibutuhkan") +
-    "</span></div>" +
-    '<div class="st"><b>' +
-    res.nextTotal.toLocaleString(LOC()) +
-    '</b><span class="mu">' +
-    TX("XP untuk level berikutnya") +
-    "</span></div></div>"
-  );
+  var result = xpTargetPlan(st),
+    plan = result.plan,
+    rate = +st.bedXpHr || 0,
+    nextEta = result.nextHours,
+    targetEta = result.targetHours,
+    updated = st.updatedAt ? new Date(+st.updatedAt).toLocaleString(LANG === "id" ? "id-ID" : "en-US", { timeZone: "Asia/Jakarta" }) + " WIB" : TX("Belum disimpan"),
+    status = result.reached ? '<span class="xp-status achieved">' + TX("Tercapai") + "</span>" : "";
+  var noRate = rate <= 0,
+    nextBody = noRate ? "" : '<b>' + plan.remNext.toLocaleString(LOC()) + ' XP tersisa</b><span>' + fmtXpDuration(nextEta) + "</span><small>" + xpArrival(nextEta) + "</small>",
+    targetBody = noRate ? "" : '<b>' + plan.toTarget.toLocaleString(LOC()) + ' XP tersisa</b><span>' + fmtXpDuration(targetEta) + "</span><small>" + xpArrival(targetEta) + "</small>";
+  return (noRate ? '<p class="xp-no-rate">' + TX("Isi Bed XP/jam untuk melihat estimasi waktu") + "</p>" : "") +
+    '<div class="xp-results">' +
+    '<div class="xp-result-card"><h3>' + TX("Next level") + '</h3>' + (nextBody || '<b>' + plan.remNext.toLocaleString(LOC()) + ' XP</b>') + "</div>" +
+    '<div class="xp-result-card"><h3>' + TX("Target level") + '</h3>' + (targetBody || '<b>' + plan.toTarget.toLocaleString(LOC()) + ' XP</b>') + "</div></div>" +
+    status +
+    '<div class="xp-estimate-note"><span>' + TX("Estimasi, terakhir diperbarui:") + " " + esc(updated) + "</span>" +
+    '<button class="btn o xp-refresh" data-a="xpRefresh">' + TX("Refresh actual data") + "</button></div>" +
+    (result.est.legacy ? '<p class="xp-validation">' + TX("Data lama belum memiliki waktu penyimpanan. Simpan ulang untuk mulai estimasi.") + "</p>" : "");
 }
 function vXp() {
   var a = acc(),
-    st = xpState(a);
-  return (
-    "<h2>XP Counter · " +
-    esc(a.name) +
-    '</h2><p class="mu">' +
-    TX("Hitung berapa lama untuk mencapai target level berdasarkan XP saat ini dan Bed XP/jam.") +
-    '</p><div class="box" style="padding:10px 12px">' +
-    '<div class="form"><label class="fl" style="flex:1 1 200px"><span>Season</span><select id="xp_season">' +
-    XP_SEASONS.map(function (s) {
-      return '<option value="' + s.id + '"' + (st.season === s.id ? " selected" : "") + ">" + esc(s.name) + "</option>";
-    }).join("") +
-    '</select></label><label class="fl" style="flex:1 1 110px"><span>' +
-    TX("Level saat ini") +
-    '</span><input id="xp_cur" type="number" min="1" value="' +
-    esc(st.curLv) +
-    '"></label><label class="fl" style="flex:1 1 110px"><span>' +
-    TX("Target level") +
-    '</span><input id="xp_tgt" type="number" min="1" value="' +
-    esc(st.targetLv) +
-    '"></label></div>' +
-    '<div class="form"><label class="fl" style="flex:1 1 150px"><span>' +
-    (st.useExact ? TX("XP di bar saat ini") : "XP bar %") +
-    '</span><input id="' +
-    (st.useExact ? "xp_exact" : "xp_pct") +
-    '" value="' +
-    esc(st.useExact ? st.exactXp : st.xpPct) +
-    '" inputmode="decimal"></label><label class="fl" style="flex:1 1 160px"><span>Bed XP / ' +
-    TX("jam") +
-    '</span><input id="xp_bed" value="' +
-    esc(fmtIn(st.bedXpHr || "")) +
-    '" inputmode="decimal" placeholder="mis. 65.5K"></label><label class="fl" style="flex:1 1 180px"><span>' +
-    TX("Override XP level berikutnya (opsional)") +
-    '</span><input id="xp_custom" value="' +
-    esc(st.customNextXp ? fmtIn(st.customNextXp) : "") +
-    '" inputmode="decimal" placeholder="' +
-    TX("otomatis") +
-    '"></label></div>' +
-    '<label class="zone-toggle"><input type="checkbox" id="xp_useExact"' +
-    (st.useExact ? " checked" : "") +
-    "><span>" +
-    TX("Pakai angka XP persis") +
-    '</span></label></div>' +
-    '<div id="xp_res">' +
-    xpSummaryHtml(a, st) +
-    "</div>" +
-    (function () {
-      var targets = xpUpcomingTargets(a);
-      if (!targets.length) return "";
-      return (
-        '<div class="box" style="padding:10px 12px;margin-top:10px"><b>' +
-        TX("Target terdekat (Dungeon / Job)") +
-        '</b><div class="form" style="margin-top:6px">' +
-        targets
-          .map(function (t) {
-            var eta = xpEtaInfo(a, t.lv);
-            return (
-              '<button class="btn o" data-a="xpSetTarget" data-lv="' +
-              t.lv +
-              '">' +
-              esc(t.label) +
-              " (Lv " +
-              t.lv +
-              (eta ? " · " + esc(eta.text) : "") +
-              ")</button>"
-            );
-          })
-          .join("") +
-        "</div></div>"
-      );
-    })()
-  );
+    st = xpState(a),
+    max = xpMaxLevel(st),
+    filter = S.xpCategory || "All",
+    items = xpUpcomingItems(st).filter(function (item) { return filter === "All" || item.category === filter; }),
+    modePct = !st.useExact;
+  return '<section class="xp-form-card box"><div class="xp-form-grid">' +
+    '<label class="fl"><span>' + TX("Current Level") + '</span><input id="xp_cur" type="number" min="1" max="' + max + '" value="' + esc(st.curLv) + '"><small id="xp_cur_err" class="xp-error"></small></label>' +
+    '<label class="fl"><span>' + TX("Target Level") + '</span><input id="xp_tgt" type="number" min="2" max="' + max + '" value="' + esc(st.targetLv) + '"><small id="xp_tgt_err" class="xp-error"></small></label>' +
+    '<div class="xp-current-xp"><div class="xp-segment" role="group" aria-label="' + TX("XP saat ini") + '">' +
+    '<button type="button" class="' + (modePct ? "on" : "") + '" data-xp-mode="pct">XP bar %</button><button type="button" class="' + (!modePct ? "on" : "") + '" data-xp-mode="exact">Exact XP</button></div>' +
+    '<label class="fl" id="xp_pct_wrap" style="' + (st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_pct" type="number" min="0" max="100" value="' + esc(st.xpPct) + '"><small id="xp_pct_err" class="xp-error"></small></label>' +
+    '<label class="fl" id="xp_exact_wrap" style="' + (!st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_exact" type="number" min="0" value="' + esc(st.exactXp) + '"><small id="xp_exact_err" class="xp-error"></small></label></div>' +
+    '<label class="fl"><span>Bed XP / ' + TX("jam") + '</span><input id="xp_bed" value="' + esc(fmtIn(st.bedXpHr || "")) + '" inputmode="decimal"><small id="xp_bed_err" class="xp-error"></small></label>' +
+    '<button class="btn xp-save" data-a="xpSave">' + TX("Save & update") + "</button></div></section>" +
+    '<section id="xp_res" class="xp-output">' + xpSummaryHtml(a, st) + "</section>" +
+    '<section class="xp-upcoming box"><div class="xp-upcoming-head"><h3>' + TX("Upcoming Targets") + '</h3><select id="xpCategory">' +
+    ["All", "Dungeon", "Job", "Rank Ascension", "Opened Area"].map(function (c) {
+      return '<option value="' + esc(c) + '"' + (filter === c ? " selected" : "") + ">" + TX(c) + "</option>";
+    }).join("") + '</select></div><div class="xp-target-list">' +
+    (items.length ? items.map(function (item) {
+      var remaining = item.req == null ? null : xpRemainingToLevel(st, item.req),
+        hours = remaining != null && +st.bedXpHr > 0 ? remaining / (+st.bedXpHr || 1) : null,
+        reached = item.req != null ? xpTargetPlan(st).est.lv >= item.req : false,
+        targetReached = item.req != null && +st.targetLv >= item.req;
+      return '<article class="xp-target-card"><div><span class="xp-category">' + TX(item.category) + '</span><b>' + esc(item.name) + '</b><small>' +
+        (item.req != null ? TX("Level") + " " + item.req : esc(item.rank || TX("Syarat rank"))) + "</small></div>" +
+        '<div class="xp-target-meta"><span>' + (remaining == null ? "" : remaining.toLocaleString(LOC()) + " XP") + "</span>" +
+        '<span>' + (hours == null ? "" : fmtXpDuration(hours)) + "</span>" +
+        (reached ? '<span class="xp-status achieved">' + TX("Tercapai") + "</span>" : "") +
+        (targetReached ? '<span class="xp-status">' + TX("Tercapai pada Target") + "</span>" : "") + "</div></article>";
+    }).join("") : '<div class="empty">' + TX("Tidak ada target yang sesuai.") + "</div>") +
+    "</div></section>";
 }
 function primoDaysLeftDefault(a) {
   var td = diff(a.created, gd()) + 1,
@@ -1387,112 +1476,231 @@ function vPrimo() {
     " pt</p></div>"
   );
 }
+function progCalendarHtml(a) {
+  var p = CAL.m.split("-"),
+    y = +p[0],
+    mo = +p[1],
+    first = new Date(Date.UTC(y, mo - 1, 1)),
+    wd = (first.getUTCDay() + 6) % 7,
+    nd = new Date(Date.UTC(y, mo, 0)).getUTCDate(),
+    today = gd(),
+    h =
+      '<div class="form prog-calendar-head" style="align-items:center"><button class="btn o" data-a="calprev">‹</button><b style="flex:1;text-align:center">' +
+      first.toLocaleDateString(LOC(), { month: "long", year: "numeric", timeZone: "UTC" }) +
+      '</b><button class="btn o" data-a="calnext">›</button><button class="btn o" data-a="caltoday">' +
+      TX("Hari ini") + "</button></div><div class='cal prog-calendar'>";
+  [TX("Sen"), TX("Sel"), TX("Rab"), TX("Kam"), TX("Jum"), TX("Sab"), TX("Min")].forEach(function (n) {
+    h += '<div class="mu cw">' + n + "</div>";
+  });
+  for (var i = 0; i < wd; i++) h += "<div></div>";
+  for (var k = 1; k <= nd; k++) {
+    var ds = CAL.m + "-" + (k < 10 ? "0" + k : k),
+      d = diff(a.created, ds) + 1,
+      cp = d >= 1 ? progressionCp(a.id, d) : null,
+      lv = d >= 1 ? eff(a.id, d, "lv") : null,
+      hasData = cp != null || lv != null;
+    h +=
+      '<div class="cd prog-calendar-day' +
+      (ds === today ? " t" : "") +
+      (ds === CAL.sel ? " s" : "") +
+      (d < 1 ? " muted" : "") +
+      '" data-cal="' + ds + '" role="button" tabindex="0">' +
+      '<div class="cn"><b>' + k + "</b>" + (hasData ? '<span class="prog-data-dot" title="' + TX("Ada data") + '">✓</span>' : "") + "</div>" +
+      (d >= 1 ? '<div class="mu prog-day-no">D' + d + "</div>" : "") +
+      (d >= 1
+        ? '<div class="prog-calendar-metrics"><span><small>CP</small><b>' + (cp == null ? "-" : esc(fmt(cp))) +
+          '</b></span><span><small>Lv</small><b>' + (lv == null ? "-" : esc(lv)) + "</b></span></div>"
+        : "") +
+      "</div>";
+  }
+  h += "</div>";
+  var sd = diff(a.created, CAL.sel) + 1;
+  if (sd >= 1) {
+    OPEN[sd] = true;
+    h += "<h2>" + fdate(CAL.sel, 1) + " · Day " + sd + "</h2>";
+  } else {
+    h += '<div class="box"><div class="empty">' + TX("Server belum dibuka pada tanggal ini.") + "</div></div>";
+  }
+  return h;
+}
+function progLastAtOrBefore(a, f, day) {
+  var logs = S.log[a] || {};
+  for (var d = day; d >= 1; d--) {
+    var v = logs[d] && logs[d][f];
+    if (v != null && v !== "") return v;
+  }
+  return null;
+}
+function progChange(a, f, day) {
+  if (day === 1) {
+    var first = progLastAtOrBefore(a, f, day);
+    if (first == null) return null;
+    return f === "lv" ? +first : pn(first);
+  }
+  var seasons = (S.plan || []).filter(function(p) {
+      return p.type === "season" && p.day <= day;
+    }).sort(function(x,y) { return y.day-x.day; }),
+    season = seasons[0];
+  var seasonNumber = season ? parseInt((/Season\s*(\d+)/i.exec(season.name || "") || [0,0])[1],10) : 0;
+  if (season && day === season.day && seasonNumber >= 2) {
+    var base = seasonStart(a, season),
+      cur = L(a, day)[f];
+    if (base[f] == null || cur == null) return null;
+    return f === "lv" ? +cur - +base[f] : pn(cur) - pn(base[f]);
+  }
+  var cur = progLastAtOrBefore(a, f, day),
+    prev = progLastAtOrBefore(a, f, day - 1),
+    curDay = progLastDayAtOrBefore(a, f, day),
+    prevDay = progLastDayAtOrBefore(a, f, day - 1);
+  if (cur == null || prev == null) return null;
+  if (curDay == prevDay) return null;
+  return f === "lv" ? +cur - +prev : pn(cur) - pn(prev);
+}
+function progLastDayAtOrBefore(a, f, day) {
+  var logs = S.log[a] || {};
+  for (var d = day; d >= 1; d--) {
+    var v = logs[d] && logs[d][f];
+    if (v != null && v !== "") return d;
+  }
+  return null;
+}
+function progEvents(day) {
+  var out = [];
+  (S.plan || []).filter(function (p) { return p.type !== "season" && hit(p, day); }).forEach(function (p) { out.push(p.name); });
+  (S.jobs || []).filter(function (j) { return j.day === day; }).forEach(function (j) { out.push(j.name); });
+  return out;
+}
+function progTableHtml(a, td) {
+  var selected = TRENDSEASON === "all" ? null : (S.plan||[]).filter(function(p){return p.type==="season" && p.id===TRENDSEASON;})[0],
+    from = selected ? selected.day : 1,
+    top = selected ? (selected.end >= selected.day ? Math.min(td,selected.end) : td) : td,
+    rows = [],
+    days = [];
+  for (var d = top; d >= from; d--) days.push(d);
+  if (PROGSORT === "asc") days.sort(function(x,y){ return x-y; });
+  else days.sort(function(x,y){ return y-x; });
+  days.forEach(function (d) {
+    var l = L(a.id,d),
+      has = l.lv != null || l.cp != null || l.dw != null || l.note,
+      events = progEvents(d);
+    if (!has && !events.length) {
+      var start = d;
+      while (start >= from) {
+        var prev = start - 1,
+          pl = prev >= 1 ? L(a.id,prev) : {},
+          pe = prev >= 1 ? progEvents(prev) : [];
+        if ((pl.lv != null || pl.cp != null || pl.dw != null || pl.note) || pe.length) break;
+        start--;
+      }
+      if (d - start >= 2) {
+        rows.push('<tr class="prog-empty-row"><td colspan="8">' + TX("Hari kosong") + " " + (start+1) + "–" + d + "</td></tr>");
+        return;
+      }
+    }
+    var cp = progressionCp(a.id,d),
+      lv = l.lv != null ? l.lv : eff(a.id,d,"lv"),
+      dw = l.dw != null ? l.dw : null,
+      diffLv = progChange(a.id,"lv",d),
+      diffCp = progChange(a.id,"cp",d),
+      diffDw = progChange(a.id,"dw",d);
+    rows.push('<tr' + (d===td?' class="prog-today"':'') + '><td><button class="prog-day-link" data-a="fillProgDay" data-d="' + d + '">' + (d===td?'<b>'+TX("Hari ini")+'</b><br>':'') + "D" + d + '</button></td><td>' + esc(fdate(addD(a.created,d-1),false)) +
+      '</td><td>' + (lv == null ? "" : esc(lv)) + '</td><td>' + (cp == null ? "" : esc(fmt(cp))) + '</td><td>' + (dw == null ? "" : esc(fmt(dw))) +
+      '</td><td>' + (diffLv == null && diffCp == null && diffDw == null ? "" : "Lv " + (diffLv == null ? "—" : (diffLv>0?"+":"")+diffLv) + " · CP " + (diffCp == null ? "—" : (diffCp>=0?"+":"")+fmt(Math.abs(diffCp)))) +
+      '</td><td>' + esc(events.slice(0,2).join(", ")) + (events.length>2?" +"+(events.length-2):"") +
+      '</td><td><button class="ib" data-a="editDay" data-d="' + d + '" aria-label="' + TX("Edit") + '">✎</button></td></tr>');
+  });
+  return '<div class="prog-table-wrap"><table class="prog-table"><thead><tr><th>Day</th><th>' + TX("Tanggal") + '</th><th>Level</th><th>CP</th><th>Dawnium</th><th>' + TX("Selisih") + '</th><th>' + TX("Event") + '</th><th></th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
+}
 function vProg() {
   if (S.pall) return vTbl();
   var a = acc(),
     today = gd(),
-    td = diff(a.created, today) + 1,
-    h =
-      '<div class="form prog-jump" style="align-items:center;margin-bottom:10px">' +
-      '<button class="ib" data-a="goto" title="' + TX("Ke hari ini") + '">' + TX("⌂ Hari ini") + '</button>' +
-      '<span style="flex:1"></span><input class="s" id="jd" type="number" min="1" placeholder="Day" style="width:80px">' +
-      '<button class="ib" data-a="jump" title="' + TX("Lompat ke Day") + '" aria-label="' + TX("Lompat ke Day") + '">→</button></div>';
-  var nx = S.plan
-    .filter(function (p) {
-      return p.type === "region" && catOf(p) === "region" && p.day > td;
-    })
-    .sort(function (x, y) {
-      return x.day - y.day;
-    })[0];
-  var av = S.jobs
-      .filter(function (j) {
-        return j.day && j.day <= td;
-      })
-      .sort(function (x, y) {
-        return x.day - y.day;
-      })
-      .map(function (j) {
-        return j.name;
-      }),
-    nj = S.jobs
-      .filter(function (j) {
-        return j.day > td;
-      })
-      .sort(function (x, y) {
-        return x.day - y.day;
-      })[0];
-  h +=
-    (a.job ? '<p class="mu">Job: <b>' + esc(a.job) + "</b></p>" : "") +
-    '<div class="stats"><div class="st"><b>' +
-    (td < 1 ? "-" : td) +
-    '</b><span class="mu">' +
-    TX("Hari server") +
-    '</span></div><div class="st"><b>' +
-    (last(a.id, "lv") || "-") +
-    '</b><span class="mu">' +
-    TX("Level terakhir") +
-    '</span></div><div class="st"><b>' +
-    (fmt(progressionCp(a.id, td >= 1 ? td : 1)) || "-") +
-    '</b><span class="mu">' +
-    TX("CP terakhir") +
-    '</span></div><div class="st"><b>' +
-    (fmt(last(a.id, "dw")) || "-") +
-    '</b><span class="mu">' +
-    TX("Dawnium terakhir") +
-    "</span></div></div>";
-  if (nx)
-    h +=
-      '<p class="mu">' +
-      TX("Region berikutnya: ") +
-      "<b>" +
-      esc(nx.name) +
-      "</b>" +
-      TX(" di Day ") +
-      nx.day +
-      " (" +
-      Dn(nx.day - td) +
-      TX(" lagi).") +
-      "</p>";
-  if (av.length || nj)
-    h +=
-      '<p class="mu">' +
-      TX("Job change tersedia: ") +
-      "<b>" +
-      (av.length ? esc(av[av.length - 1]) : TX("belum ada")) +
-      "</b>" +
-      (nj
-        ? TX(" · berikutnya: ") + esc(nj.name) + TX(" di Day ") + nj.day + (nj.lv ? " (Lv " + nj.lv + ")" : "")
-        : "") +
-      "</p>";
-  var cs = S.plan.filter(function (p) {
-    return p.type === "season" && p.day <= td && (p.end >= p.day ? td <= p.end : td === p.day);
-  })[0];
-  if (cs)
-    h +=
-      '<p class="mu">' +
-      TX("Season saat ini: ") +
-      "<b>" +
-      esc(cs.name) +
-      "</b>" +
-      (cs.end > cs.day ? " (Day " + cs.day + "–" + cs.end + ")" : "") +
-      "</p>";
-  h += seasonStartsHtml(a) + progTrendHtml(a) + seasonCompareHtml(a, td);
-  var sd = a.start ? Math.max(1, diff(a.created, a.start) + 1) : 1,
-    to = Math.max(td, 0) + Math.max(S.ahead, 14),
-    from = Math.max(sd, Math.max(td, 0) - 30 - (S.more || 0));
-  if (from > sd)
-    h +=
-      '<div class="form"><button class="btn o" data-a="moreDays">' +
-      TX("Tampilkan lebih") +
-      " (" +
-      (from - sd) +
-      " " +
-      TX("hari") +
-      ")</button></div>";
-  for (var d = from; d <= to; d++) h += bannerHtml(d) + dayRow(a, d, td);
+    td = diff(a.created,today)+1,
+    lv = progLastAtOrBefore(a.id,"lv",td),
+    cp = progressionCp(a.id,td),
+    dw = progLastAtOrBefore(a.id,"dw",td),
+    lv7 = progChange(a.id,"lv",td), cp7=progChange(a.id,"cp",td), dw7=progChange(a.id,"dw",td),
+    nx = (S.plan||[]).filter(function(p){ return p.type==="region" && p.day>td; }).sort(function(x,y){return x.day-y.day;})[0],
+    nj = (S.jobs||[]).filter(function(j){return j.day>td;}).sort(function(x,y){return x.day-y.day;})[0],
+    cs = (S.plan||[]).filter(function(p){return p.type==="season" && p.day<=td && (p.end>=p.day?td<=p.end:td===p.day);})[0],
+    change = function(v){ return v==null?"":' <small class="prog-change">'+(v>0?"+":"")+ (typeof v==="number" ? fmt(v) : v)+"</small>"; };
+  var h='<div class="prog-summary"><div class="st"><b>'+ (td<1?"-":td)+'</b><span class="mu">'+TX("Hari server")+'</span></div>'+
+    '<div class="st"><b>'+ (lv==null?"":esc(lv))+change(lv7)+'</b><span class="mu">'+TX("Level")+'</span></div>'+
+    '<div class="st"><b>'+ (cp==null?"":esc(fmt(cp)))+change(cp7)+'</b><span class="mu">CP</span></div>'+
+    '<div class="st"><b>'+ (dw==null?"":esc(fmt(dw)))+change(dw7)+'</b><span class="mu">Dawnium</span></div></div>';
+  h+='<div class="prog-info"><span>'+TX("Region berikutnya")+': <b>'+ (nx?esc(nx.name)+" (Day "+nx.day+")":TX("Tidak ada"))+'</b></span><span>'+TX("Job change")+': <b>'+ (nj?esc(nj.name)+" (Day "+nj.day+")":TX("Tidak ada"))+'</b></span><span>'+TX("Season aktif")+': <b>'+ (cs?esc(cs.name):TX("Tidak ada"))+"</b></span></div>";
+  h+='<div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div>";
+  h+='<div class="prog-toolbar"><div class="prog-view-switch"><button class="btn '+(PROGVIEW==="table"? "":"o")+'" data-a="progView" data-view="table">Tabel</button><button class="btn '+(PROGVIEW==="cards"? "":"o")+'" data-a="progView" data-view="cards">'+TX("Kartu")+'</button></div>'+
+    '<select id="progSeasonFilter"><option value="all"'+(TRENDSEASON==="all"?' selected': "")+'>'+TX("Semua season")+'</option>'+(S.plan||[]).filter(function(p){return p.type==="season";}).map(function(p){return '<option value="'+esc(p.id)+'"'+(TRENDSEASON===p.id?' selected': '')+'>'+esc(p.name)+"</option>";}).join("")+'</select>' +
+    '<select id="progSort" aria-label="' + TX("Urutan Day") + '"><option value="desc"' +(PROGSORT==="desc"?" selected":"")+">"+TX("Day terbesar")+'</option><option value="asc"' +(PROGSORT==="asc"?" selected":"")+">"+TX("Day terkecil")+"</option></select>" +
+    '<button class="ib" data-a="goto">'+TX("Hari ini")+'</button><input class="s" id="jd" type="number" min="1" placeholder="Day"><button class="ib" data-a="jump">→</button>'+
+    '<button class="btn" data-a="fillToday">'+TX("Isi data hari ini")+'</button></div>';
+  var sd=a.start?Math.max(1,diff(a.created,a.start)+1):1, from=Math.max(sd,td-60);
+  if(PROGVIEW==="cards"){
+    h+='<div class="prog-cards">';
+    var allSeasons=(S.plan||[]).filter(function(p){return p.type==="season";}).sort(function(x,y){return x.day-y.day;}),
+      prePlan=allSeasons.filter(function(p){return /Pre[- ]?Season/i.test(p.name||"");})[0],
+      seasons=allSeasons.filter(function(p){return !/Pre[- ]?Season/i.test(p.name||"");}),
+      selected=TRENDSEASON==="all"?null:(allSeasons.filter(function(p){return p.id===TRENDSEASON;})[0]),
+      cardFrom=selected?selected.day:from,
+      cardTo=selected?(selected.end>=selected.day?selected.end:td):td,
+      preEnd=prePlan?(prePlan.end>=prePlan.day?prePlan.end:prePlan.day):(seasons.length?seasons[0].day-1:td),
+      groups=[];
+    if(cardFrom<=preEnd && (!selected || selected.day<=preEnd)) groups.push({id:"pre",name:(prePlan&&prePlan.name)||"Pre-Season",start:prePlan?prePlan.day:1,end:preEnd});
+    seasons.forEach(function(s){ if(!selected || s.id===selected.id) groups.push({id:s.id,name:s.name,start:s.day,end:s.end>=s.day?s.end:s.day}); });
+    if(PROGSORT==="asc") groups.sort(function(x,y){return x.start-y.start;}); else groups.sort(function(x,y){return y.start-x.start;});
+    groups.forEach(function(g){
+      var duration=Math.max(1,g.end-g.start+1),
+        active=td>=g.start && td<=g.end,
+        completed=td>g.end,
+        upcoming=td<g.start,
+        status=active?TX("Aktif"):completed?TX("Selesai"):TX("Akan datang"),
+        currentDay=active?td-g.start+1:null,
+        remaining=active?Math.max(0,duration-currentDay):null,
+        startDate=fdateCustom(addD(a.created,g.start-1)),
+        endDate=fdateCustom(addD(a.created,g.end-1)),
+        statusClass=active?"active":completed?"done":"upcoming";
+      if(upcoming && PROGSEASONCOLLAPSED[g.id] == null) PROGSEASONCOLLAPSED[g.id] = true;
+      h += '<details class="prog-season-card ' + statusClass + '" data-prog-season="' + esc(g.id) + '"' + (PROGSEASONCOLLAPSED[g.id] ? "" : " open") + '>';
+      h += '<summary class="prog-season-ban"><div class="prog-season-ban-content"><div class="prog-season-title"><b>' + esc(g.name) + '</b><span class="prog-season-status ' + statusClass + '">' + status + '</span></div>' +
+        '<div class="prog-season-ban-meta">Day ' + g.start + "–" + g.end + " · " + esc(startDate) + " – " + esc(endDate) + "</div>" +
+        (active?'<div class="prog-season-active"><span>'+TX("Hari ke")+" "+currentDay+" "+TX("dari")+" "+duration+" · "+TX("sisa")+" "+remaining+" "+TX("hari")+'</span><div class="prog-season-progress"><i style="width:' + Math.min(100,Math.max(0,currentDay/duration*100)).toFixed(1)+'%"></i></div></div>':"") +
+        "</div>" + ((active||upcoming)?'<button type="button" class="btn o prog-show-future" data-a="progShowFuture" data-id="'+esc(g.id)+'">'+TX(PROGFUTURESEASONS[g.id]?"Sembunyikan hari mendatang":"Tampilkan hari mendatang")+"</button>":"") + "</summary>";
+      var ds=[];
+      if(upcoming) {
+        if(PROGFUTURESEASONS[g.id]) for(var d=g.start;d<=g.end;d++) ds.push(d);
+      } else if(td>=g.start) {
+        for(var d=g.start;d<=Math.min(g.end,td);d++) ds.push(d);
+        if(active&&PROGFUTURESEASONS[g.id]) for(var d=td+1;d<=g.end;d++) ds.push(d);
+      }
+      if(PROGSORT==="asc") ds.sort(function(x,y){return x-y;}); else ds.sort(function(x,y){return y-x;});
+      ds.forEach(function(d){ h+='<div class="prog-season-day">'+dayRow(a,d,td)+"</div>"; });
+      h+="</details>";
+    });
+    h+="</div>";
+  } else h+=progTableHtml(a,td);
+  h+='<details class="xp-upcoming prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + "</h3></summary>";
+  h+='<div class="xp-target-list">' +
+    (function () {
+      var plans = (S.plan||[]).filter(function(p){ return p.type==="region" || p.type==="dungeon" || p.type==="event"; }),
+        nearest = [],
+        types = ["event","region","dungeon"];
+      types.forEach(function(type) {
+        var p = plans.filter(function(x){ return x.type===type && x.day>=td; }).sort(function(x,y){return x.day-y.day;})[0];
+        if(p) nearest.push(p);
+      });
+      (S.jobs||[]).filter(function(j){return j.day>=td;}).sort(function(x,y){return x.day-y.day;}).slice(0,1).forEach(function(j){
+        nearest.push({type:"job", name:j.name, day:j.day, note:j.req||""});
+      });
+      return nearest.map(function(p){
+        return '<article class="xp-target-card"><div><span class="xp-category">' + TX(p.type==="job"?"Job change":TY[p.type] || p.type) + '</span><b>' + esc(p.name) + '</b><small>Day ' + p.day + "</small></div>" +
+          '<div class="xp-target-meta"><span>' + (p.day-td) + " " + TX("hari") + "</span>" + (p.note?'<span>'+esc(p.note)+"</span>":"")+"</div></article>";
+      }).join("");
+    })() + "</div></details>";
+  h+='<div class="prog-bottom">'+seasonStartsHtml(a)+seasonCompareHtml(a,td)+"</div>";
   return h;
 }
-var CAL = { m: gd().slice(0, 7), sel: gd() },
+var CAL = { m: gd().slice(0, 7), sel: gd(), view: null, filters: { season: true, dungeon: true, region: true, job: true, event: true } },
   CC = { region: "var(--wa)", dungeon: "var(--rd)", event: "var(--ac)", job: "var(--ok)" };
 function shiftM(m, n) {
   var p = m.split("-");
@@ -1511,7 +1719,72 @@ function itemsOn(d) {
   });
   return it;
 }
+function calCategoryItems(a, d) {
+  var out = [];
+  (S.plan || []).filter(function (p) { return p.type === "season" && d >= p.day && d <= (p.end >= p.day ? p.end : d) && CAL.filters.season; }).forEach(function (p) { out.push({ t:"season", n:p.name, start:p.day }); });
+  (S.plan || []).filter(function (p) { return p.type !== "season" && hit(p, d); }).forEach(function (p) {
+    var kind = p.type === "dungeon" ? "dungeon" : p.type === "region" ? "region" : "event";
+    if (CAL.filters[kind]) out.push({ t:kind, n:p.name, start:p.day });
+  });
+  (S.jobs || []).filter(function (j) { return j.day === d && CAL.filters.job; }).forEach(function (j) { out.push({ t:"job", n:j.name, start:j.day }); });
+  var rank = { season:0, dungeon:1, region:2, job:3, event:4 };
+  return out.sort(function (x, y) { return (rank[x.t] == null ? 9 : rank[x.t]) - (rank[y.t] == null ? 9 : rank[y.t]); });
+}
 function vCal() {
+  var a = acc(),
+    today = gd(),
+    td = diff(a.created, today) + 1,
+    isMobile = window.matchMedia && window.matchMedia("(max-width: 767px)").matches,
+    view = CAL.view || (isMobile ? "agenda" : "month"),
+    p = CAL.m.split("-"),
+    y = +p[0],
+    mo = +p[1],
+    first = new Date(Date.UTC(y, mo - 1, 1)),
+    wd = (first.getUTCDay() + 6) % 7,
+    nd = new Date(Date.UTC(y, mo, 0)).getUTCDate(),
+    active = (S.plan || []).filter(function (x) { return x.type === "season" && td >= x.day && td <= (x.end >= x.day ? x.end : td); }).sort(function (x,y) { return y.day-x.day; })[0];
+  var seasonText = active ? esc(active.name) + " · " + Math.max(0, (active.end || active.day) - td + 1) + " " + TX("hari") : TX("Tidak ada season aktif"),
+    moments = [];
+  (S.plan || []).filter(function (p) { return p.type === "season"; }).forEach(function (p) { moments.push({ day:p.day, t:"season", n:p.name }); });
+  (S.plan || []).filter(function (p) { return p.type !== "season"; }).forEach(function (p) {
+    moments.push({ day:p.day, t:p.type === "dungeon" ? "dungeon" : p.type === "region" ? "region" : "event", n:p.name });
+  });
+  (S.jobs || []).forEach(function (j) { moments.push({ day:j.day, t:"job", n:j.name }); });
+  moments = moments.filter(function (m) { return m.day >= td; }).sort(function (x,y) { return x.day-y.day; }).slice(0,5);
+  var h = '<div class="cal-summary"><div class="cal-season"><span class="mu">' + TX("Season aktif") + '</span><b>' + seasonText + "</b></div><div class=\"cal-moments\">" +
+    (moments.length ? moments.map(function (m) {
+      var label = m.t === "job" ? "Job change" : m.t === "season" ? "Season" : (TY[m.t] || m.t);
+      return '<div class="cal-moment cal-' + m.t + '"><span>' + TX(label) + '</span><b>' + esc(m.n) + '</b><small>D' + m.day + " · " + (m.day-td) + " " + TX("hari") + "</small></div>";
+    }).join("") : '<span class="mu">' + TX("Tidak ada momen terdekat") + "</span>") + "</div></div>";
+  h += '<div class="cal-toolbar"><div class="cal-nav"><button class="btn o" data-a="calprev" aria-label="' + TX("Bulan sebelumnya") + '">‹</button><b>' +
+    first.toLocaleDateString(LOC(), { month:"long", year:"numeric", timeZone:"UTC" }) + '</b><button class="btn o" data-a="calnext" aria-label="' + TX("Bulan berikutnya") + '">›</button><button class="btn o" data-a="caltoday">' + TX("Hari ini") + "</button></div>" +
+    '<div class="cal-view-segment" role="group" aria-label="' + TX("Tampilan") + '"><button class="' + (view==="month"?"on":"") + '" data-a="calview" data-view="month">Month</button><button class="' + (view==="agenda"?"on":"") + '" data-a="calview" data-view="agenda">Agenda</button></div></div>' +
+    '<div class="cal-filter-chips">' + ["season","dungeon","region","job","event"].map(function (k) {
+      return '<button class="' + (CAL.filters[k]?"on":"") + '" data-a="calfilter" data-kind="' + k + '">' + TX(k==="job"?"Job change":k==="season"?"Season":k[0].toUpperCase()+k.slice(1)) + "</button>";
+    }).join("") + "</div>";
+  if (view === "agenda") {
+    h += '<div class="cal-agenda">';
+    for (var ad=1; ad<=nd; ad++) {
+      var ads = CAL.m+"-"+(ad<10?"0"+ad:ad), serverDay=diff(a.created,ads)+1, items=serverDay>=1?calCategoryItems(a,serverDay):[];
+      if (!items.length && ads !== today) continue;
+      h += '<button class="cal-agenda-row' + (ads===today?" today":"") + '" data-cal="' + ads + '"><b>' + ad + '</b><span class="mu">' + (serverDay>=1?"D"+serverDay:TX("Belum aktif")) + '</span><div>' +
+        (items.length ? items.slice(0,3).map(function(x){ return '<i class="cal-label cal-'+x.t+'">'+esc(x.n)+"</i>"; }).join("")+(items.length>3?'<span class="cal-more">+'+(items.length-3)+"</span>":"") : '<span class="mu">'+TX("Tidak ada acara")+"</span>") + "</div></button>";
+    }
+    h += "</div>";
+  } else {
+    h += '<div class="cal cal-month">';
+    [TX("Sen"),TX("Sel"),TX("Rab"),TX("Kam"),TX("Jum"),TX("Sab"),TX("Min")].forEach(function(n){ h+='<div class="mu cw">'+n+"</div>"; });
+    for (var i=0;i<wd;i++) h+="<div></div>";
+    for (var k=1;k<=nd;k++) {
+      var ds=CAL.m+"-"+(k<10?"0"+k:k), sd=diff(a.created,ds)+1, items=sd>=1?calCategoryItems(a,sd):[];
+      h += '<button class="cd cal-month-day' + (ds===today?" t":"") + (ds===CAL.sel?" s":"") + '" data-cal="' + ds + '"><div class="cn"><b>'+k+"</b>"+(sd>=1?' <span class="mu cal-day-num">D'+sd+"</span>":"")+"</div><div class='cal-items'>" +
+        items.slice(0,3).map(function(x){ return '<i class="cal-label cal-'+x.t+' '+((x.t==="season"||x.t==="event")?"span":"")+'">'+esc(x.n)+"</i>"; }).join("")+(items.length>3?'<span class="cal-more">+'+(items.length-3)+"</span>":"")+"</div></button>";
+    }
+    h += "</div>";
+  }
+  return h;
+}
+function vCalLegacy() {
   var a = acc(),
     today = gd(),
     p = CAL.m.split("-"),
@@ -1833,6 +2106,25 @@ function vSetup() {
         );
       })
       .join("") +
+    '<div class="box" style="margin-bottom:10px;padding:10px 12px"><b>' +
+    TX("Backup") +
+    '</b><p class="mu">' + TX("Pilih cakupan backup akun.") + "</p>" +
+    '<div class="form"><button class="btn" data-a="setupAccountsSave">' +
+    TX("Backup semua akun") +
+    '</button><button class="btn o" data-a="openload">' +
+    TX("Pulihkan backup") +
+    "</button></div>" +
+    '<div class="form" style="align-items:end"><label class="fl" style="flex:1 1 180px"><span>' +
+    TX("Akun") +
+    '</span><select id="setupBackupAccount">' +
+    S.accounts
+      .map(function (a) {
+        return '<option value="' + esc(a.id) + '">' + esc(a.name) + "</option>";
+      })
+      .join("") +
+    '</select></label><button class="btn o" data-a="setupAccountSave">' +
+    TX("Backup akun dipilih") +
+    "</button></div></div>" +
     '<div class="form"><button class="btn o" data-a="addAcc">' +
     TX("+ Tambah akun") +
     "</button></div>"
@@ -2597,6 +2889,7 @@ function catData(c) {
         return x.acc === a.id;
       }),
       zoneOpened: opened,
+      seasonStarts: (S.seasonStarts || {})[a.id] ? (function () { var o={}; o[a.id]=(S.seasonStarts||{})[a.id]; return o; })() : {},
     };
   }
   if (c === "accounts")
@@ -2607,6 +2900,7 @@ function catData(c) {
       cval: S.cval || {},
       todo: S.todo || [],
       zoneOpened: S.zoneOpened || {},
+      seasonStarts: S.seasonStarts || {},
     };
   if (c === "codes") return { _cat: "codes", codes: S.codes || [] };
   if (c === "sch_job") return { _cat: "schedule", _sub: "job", jobs: S.jobs };
@@ -2676,6 +2970,10 @@ function applyCat(o) {
     S.log = S.log || {};
     S.cval = S.cval || {};
     S.zoneOpened = S.zoneOpened || {};
+    if ((o.seasonStarts || {})[one.id]) {
+      S.seasonStarts = S.seasonStarts || {};
+      S.seasonStarts[one.id] = o.seasonStarts[one.id];
+    }
     S.log[one.id] = (o.log || {})[one.id] || {};
     if ((o.cval || {})[one.id]) S.cval[one.id] = o.cval[one.id];
     else delete S.cval[one.id];
@@ -2697,6 +2995,7 @@ function applyCat(o) {
     S.cval = o.cval || {};
     S.todo = o.todo || [];
     S.zoneOpened = o.zoneOpened || {};
+    S.seasonStarts = o.seasonStarts || S.seasonStarts || {};
     S.sel = S.accounts.some(function (x) {
       return x.id === S.sel;
     })
@@ -3862,6 +4161,41 @@ function lst(a) {
 }
 function dlgHtml() {
   if (!DLG) return "";
+  if (DLG.kind === "progday") {
+    var day = DLG.day,
+      a = acc(),
+      l = L(a.id, day),
+      get = function (f) {
+        if (l[f] != null && l[f] !== "") return l[f];
+        return eff(a.id, day, f);
+      },
+      cp = get("cp"),
+      lv = get("lv"),
+      dw = get("dw");
+    return '<div class="dlgc prog-day-sheet"><h2>' + TX("Isi data hari ini") + " · Day " + day + '</h2>' +
+      '<div class="in3"><label>CP<input id="e_cp" value="' + (cp == null ? "" : esc(fmtIn(cp))) + '"></label><label>Level<input id="e_lv" type="number" value="' + (lv == null ? "" : esc(lv)) + '"></label><label>Dawnium<input id="e_dw" value="' + (dw == null ? "" : esc(fmtIn(dw))) + '"></label></div>' +
+      '<label class="fl">' + TX("Catatan") + '<textarea id="e_note">' + esc(l.note || "") + "</textarea></label>" +
+      '<div class="form"><button class="btn" data-a="saveProgDay" data-d="' + day + '">' + TX("Simpan") + '</button><button class="btn o" data-a="dlgx">' + TX("Batal") + "</button></div></div>";
+  }
+  if (DLG.kind === "calendar") {
+    var date = DLG.date,
+      a = acc(),
+      sd = diff(a.created, date) + 1,
+      l = sd >= 1 ? L(a.id, sd) : {},
+      items = sd >= 1 ? calCategoryItems(a, sd) : [];
+    var detail = items.map(function (x) {
+      var p = (S.plan || []).filter(function (q) {
+        return q.name === x.n;
+      })[0],
+        reward = p && p.reward ? esc(p.reward) : "";
+      return '<div class="cal-detail-item"><span class="cal-label cal-' + x.t + '">' + TX(x.t === "job" ? "Job change" : x.t[0].toUpperCase()+x.t.slice(1)) + "</span><b>" + esc(x.n) + "</b>" +
+        (p && p.note ? '<small>' + esc(p.note) + "</small>" : "") + (reward ? '<small>' + TX("Reward") + ": " + reward + "</small>" : "") + "</div>";
+    }).join("");
+    return '<div class="dlgc cal-sheet"><h2>' + esc(fdate(date,1)) + (sd>=1?" · Day "+sd:"") + '</h2>' +
+      (detail || '<p class="mu">' + TX("Tidak ada acara pada tanggal ini.") + "</p>") +
+      '<details class="cal-notes"><summary>' + TX("Catatan hari ini") + '</summary><div class="cal-note-fields"><label>CP<input id="cal_cp" value="' + (l.cp == null ? "" : esc(fmtIn(l.cp))) + '"></label><label>Level<input id="cal_lv" type="number" value="' + (l.lv == null ? "" : esc(l.lv)) + '"></label><label>Dawnium<input id="cal_dw" value="' + (l.dw == null ? "" : esc(fmtIn(l.dw))) + '"></label><label>' + TX("Catatan") + '<textarea id="cal_note">' + esc(l.note || "") + "</textarea></label></div></details>" +
+      '<div class="form"><button class="btn" data-a="calsave" data-day="' + sd + '">' + TX("Simpan") + '</button><button class="btn o" data-a="dlgx">' + TX("Tutup") + "</button></div></div>";
+  }
   if (DLG.kind === "confirm")
     return (
       '<div class="dlgc"><h2>' +
@@ -5315,6 +5649,45 @@ function themeUI() {
   b.setAttribute("aria-label", l);
 }
 document.addEventListener("click", function (ev) {
+  var xpMode = ev.target && ev.target.closest ? ev.target.closest("[data-xp-mode]") : null;
+  if (xpMode) {
+    var exact = xpMode.dataset.xpMode === "exact",
+      xs = xpState(acc());
+    var cur = Math.max(1, Math.floor(+val("xp_cur") || +xs.curLv || 1)),
+      req = xpForLevel(cur, +xs.customNextXp || 0),
+      pctInput = document.getElementById("xp_pct"),
+      exactInput = document.getElementById("xp_exact");
+    if (pctInput && exactInput) {
+      if (exact) {
+        var pctFromField = pctInput.value === "" ? xs.xpPct : +pctInput.value || 0;
+        exactInput.value = Math.round(req * Math.max(0, Math.min(100, pctFromField)) / 100);
+      } else {
+        var exactFromField = exactInput.value === "" ? xs.exactXp : +exactInput.value || 0;
+        pctInput.value = req > 0 ? (Math.max(0, exactFromField) / req * 100).toFixed(2).replace(/\.?0+$/, "") : "0";
+      }
+    }
+    xs.useExact = exact;
+    document.querySelectorAll("[data-xp-mode]").forEach(function (b) {
+      b.classList.toggle("on", b === xpMode);
+    });
+    document.getElementById("xp_pct_wrap").style.display = exact ? "none" : "";
+    document.getElementById("xp_exact_wrap").style.display = exact ? "" : "none";
+    ev.preventDefault();
+    return;
+  }
+  var navToggle = ev.target && ev.target.closest ? ev.target.closest("#navToggle") : null;
+  if (navToggle) {
+    var open = document.body.classList.toggle("nav-open");
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    return;
+  }
+  var navBackdrop = ev.target && ev.target.closest ? ev.target.closest("#navBackdrop") : null;
+  if (navBackdrop) {
+    document.body.classList.remove("nav-open");
+    var toggle = document.getElementById("navToggle");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    return;
+  }
   var b = ev.target && ev.target.closest ? ev.target.closest("#themeBtn") : null;
   if (!b) return;
   var nt = curTheme() === "dark" ? "light" : "dark";
@@ -5326,6 +5699,18 @@ document.addEventListener("click", function (ev) {
 });
 function render() {
   tabs();
+  var pageTitles = {
+    all: "All accounts",
+    prog: "Progress",
+    xp: "XP Counter",
+    cal: "Calendar",
+    todo: "Opened Areas",
+    codes: "Gift Code",
+    plan: "Schedule",
+    setup: "Accounts Backup",
+    set: "Settings",
+  };
+  document.getElementById("pageTitle").textContent = TX(pageTitles[S.tab] || "Progress");
   themeUI();
   document.getElementById("view").innerHTML = (
     {
@@ -5362,8 +5747,10 @@ function render() {
 }
 function tick() {
   var s = Math.max(0, Math.floor((Date.parse(gd()) + 864e5 - 36e5 - Date.now()) / 1000));
-  document.getElementById("clock").textContent =
-    "Reset: 06:00 AM WIB (UTC+7) · " + Math.floor(s / 3600) + TX(" j ") + Math.floor((s % 3600) / 60) + TX(" m lagi");
+  var clock = document.getElementById("clock");
+  if (clock)
+    clock.textContent =
+      "Reset: 06:00 AM WIB (UTC+7) · " + Math.floor(s / 3600) + TX(" j ") + Math.floor((s % 3600) / 60) + TX(" m lagi");
   if (S.tab === "all" && !QEDIT && !DEDIT) {
     document.getElementById("view").innerHTML = vAll();
   }
@@ -5405,6 +5792,15 @@ function confirmMessage(d) {
   return "";
 }
 document.addEventListener("click", function (ev) {
+  var futureButton = ev.target.closest(".prog-show-future");
+  if (futureButton) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    runClickAction(futureButton.dataset);
+    save();
+    render();
+    return;
+  }
   var t = ev.target.closest(
     "[data-cal],[data-tog],[data-ptog],[data-tab],[data-acc],[data-a],[data-delplan],[data-deljob],[data-deltodo]",
   );
@@ -5643,6 +6039,32 @@ var CLICK_ACTIONS = {
   trendM: function (d) {
     TRENDM = d.k;
   },
+  progView: function (d) {
+    PROGVIEW = d.view === "cards" ? "cards" : "table";
+  },
+  fillToday: function () {
+    DLG = { kind:"progday", day:tdOf() };
+    dlgOpen();
+    return false;
+  },
+  fillProgDay: function (d) {
+    DLG = { kind:"progday", day:+d.d };
+    dlgOpen();
+    return false;
+  },
+  progFuture: function () {
+    PROGFUTURE = !PROGFUTURE;
+  },
+  progSeasonToggle: function (d) {
+    PROGSEASONCOLLAPSED[d.id] = !PROGSEASONCOLLAPSED[d.id];
+  },
+  progEventsToggle: function () {
+    PROGSEASONCOLLAPSED.upcomingEvents = !PROGSEASONCOLLAPSED.upcomingEvents;
+  },
+  progShowFuture: function (d) {
+    PROGFUTURESEASONS[d.id] = !PROGFUTURESEASONS[d.id];
+    if (PROGFUTURESEASONS[d.id]) PROGSEASONCOLLAPSED[d.id] = false;
+  },
   editPlan: function (d) {
     PEDIT = d.id;
   },
@@ -5747,17 +6169,48 @@ var CLICK_ACTIONS = {
   },
   calprev: function () {
     CAL.m = shiftM(CAL.m, -1);
+    if (S.tab === "prog") CAL.sel = CAL.m + "-01";
   },
   calnext: function () {
     CAL.m = shiftM(CAL.m, 1);
+    if (S.tab === "prog") CAL.sel = CAL.m + "-01";
   },
   caltoday: function () {
     CAL.m = gd().slice(0, 7);
     CAL.sel = gd();
   },
+  calview: function (d) {
+    CAL.view = d.view === "agenda" ? "agenda" : "month";
+  },
+  calfilter: function (d) {
+    if (d.kind) CAL.filters[d.kind] = !CAL.filters[d.kind];
+  },
   calgo: function (d) {
     S.tab = "prog";
     revealDay(+d.d);
+  },
+  calsave: function (d) {
+    var day = +d.day,
+      a = acc();
+    if (day < 1) return false;
+    ["cp","lv","dw"].forEach(function (f) {
+      var input = document.getElementById("cal_" + f),
+        raw = input ? input.value.trim() : "",
+        value = f === "lv" ? (raw === "" ? null : +raw) : (raw === "" ? null : pn(raw));
+      if (raw === "" || value == null || (typeof value === "number" && isNaN(value))) {
+        if ((S.log[a.id] || {})[day]) delete S.log[a.id][day][f];
+      } else setL(a.id, day, f, value);
+    });
+    var note = document.getElementById("cal_note"),
+      noteValue = note ? note.value.trim() : "";
+    if (noteValue) setL(a.id, day, "note", noteValue);
+    else if ((S.log[a.id] || {})[day]) delete S.log[a.id][day].note;
+    dlgClose();
+  },
+  saveProgDay: function (d) {
+    var ok = saveDayEntry(+d.d);
+    if (ok) dlgClose();
+    return ok;
   },
   saveQuick: function (d) {
     return saveQuickEntry(d.id);
@@ -5953,6 +6406,20 @@ var CLICK_ACTIONS = {
     dlgOpen();
     return false;
   },
+  setupAccountsSave: function () {
+    BKCAT = "accounts";
+    DLG = { kind: "save", scope: "cat", fb: null };
+    dlgOpen();
+    return false;
+  },
+  setupAccountSave: function () {
+    var select = document.getElementById("setupBackupAccount");
+    BKCAT = "account";
+    BKACCOUNT = select ? select.value : null;
+    DLG = { kind: "save", scope: "cat", fb: null };
+    dlgOpen();
+    return false;
+  },
   dlgx: function () {
     dlgClose();
     return false;
@@ -6022,6 +6489,60 @@ var CLICK_ACTIONS = {
     var xs = xpState(acc());
     xs.targetLv = Math.max(xs.curLv, +d.lv || xs.curLv);
   },
+  xpSave: function () {
+    var a = acc(),
+      xs = xpState(a),
+      cur = Math.floor(+val("xp_cur") || 0),
+      target = Math.floor(+val("xp_tgt") || 0),
+      max = xpMaxLevel(xs),
+      mode = xs.useExact ? "exact" : "pct",
+      pct = +val("xp_pct") || 0,
+      exactText = val("xp_exact"),
+      exact = exactText === "" ? 0 : pn(exactText),
+      bedText = val("xp_bed"),
+      bed = bedText === "" ? 0 : pn(bedText),
+      req = xpForLevel(cur, +xs.customNextXp || 0);
+    ["xp_cur_err","xp_tgt_err","xp_pct_err","xp_exact_err","xp_bed_err"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = "";
+    });
+    var ok = true;
+    if (!cur || cur < 1 || cur > max) {
+      document.getElementById("xp_cur_err").textContent = TX("Level saat ini tidak valid.");
+      ok = false;
+    }
+    if (!target || target <= cur || target > max) {
+      document.getElementById("xp_tgt_err").textContent = TX("Target harus lebih besar dari level saat ini dan tidak melebihi maksimum.");
+      ok = false;
+    }
+    if (mode === "pct" && (pct < 0 || pct > 100)) {
+      document.getElementById("xp_pct_err").textContent = TX("XP bar harus antara 0 sampai 100.");
+      ok = false;
+    }
+    if (mode === "exact" && (typeof exact !== "number" || isNaN(exact) || exact < 0 || exact > req)) {
+      document.getElementById("xp_exact_err").textContent = TX("Exact XP tidak boleh negatif atau melebihi kebutuhan level saat ini.");
+      ok = false;
+    }
+    if (typeof bed !== "number" || isNaN(bed) || bed < 0) {
+      document.getElementById("xp_bed_err").textContent = TX("Bed XP per jam tidak boleh negatif.");
+      ok = false;
+    }
+    if (!ok) return false;
+    xs.curLv = cur;
+    xs.targetLv = target;
+    xs.useExact = mode === "exact";
+    xs.xpPct = mode === "pct" ? pct : xs.xpPct;
+    xs.exactXp = mode === "exact" ? exact : xs.exactXp;
+    xs.bedXpHr = bed || 0;
+    xs.updatedAt = Date.now();
+    xs.charPts = Math.round(cur * 100 + (mode === "pct" ? pct : 0));
+    toast(TX("XP Counter diperbarui"));
+  },
+  xpRefresh: function () {
+    var xs = xpState(acc());
+    xs.updatedAt = Date.now();
+    toast(TX("Data aktual digunakan"));
+  },
 };
 function runClickAction(d) {
   if (d.tab) {
@@ -6029,6 +6550,9 @@ function runClickAction(d) {
     EDIT = null;
     SCRT = d.tab === "prog" ? null : "day" + tdOf();
     RTOP = d.tab === "prog";
+    document.body.classList.remove("nav-open");
+    var navToggle = document.getElementById("navToggle");
+    if (navToggle) navToggle.setAttribute("aria-expanded", "false");
     return true;
   }
   if (d.acc) {
@@ -6059,7 +6583,9 @@ function runClickAction(d) {
   }
   if (d.cal) {
     CAL.sel = d.cal;
-    return true;
+    DLG = { kind:"calendar", date:d.cal };
+    dlgOpen();
+    return false;
   }
   if (d.ptog) {
     PO[d.ptog] = d.open !== "1";
@@ -6072,6 +6598,12 @@ document.addEventListener("change", function (ev) {
   var t = ev.target,
     d = t.dataset,
     a = acc();
+  if (t.name === "xp_mode") {
+    var exact = t.value === "exact";
+    document.getElementById("xp_pct_wrap").style.display = exact ? "none" : "";
+    document.getElementById("xp_exact_wrap").style.display = exact ? "" : "none";
+    return;
+  }
   if (d.seasonStart !== undefined) {
     S.seasonStarts = S.seasonStarts || {};
     S.seasonStarts[a.id] = S.seasonStarts[a.id] || {};
@@ -6115,6 +6647,26 @@ document.addEventListener("change", function (ev) {
   }
   if (t.id === "trendSeason") {
     TRENDSEASON = t.value;
+    render();
+    return;
+  }
+  if (t.id === "progViewSelect") {
+    PROGVIEW = t.value === "cards" ? "cards" : "table";
+    render();
+    return;
+  }
+  if (t.id === "progSeasonFilter") {
+    TRENDSEASON = t.value;
+    render();
+    return;
+  }
+  if (t.id === "progSort") {
+    PROGSORT = t.value === "asc" ? "asc" : "desc";
+    render();
+    return;
+  }
+  if (t.id === "xpCategory") {
+    S.xpCategory = t.value;
     render();
     return;
   }
@@ -6208,29 +6760,6 @@ document.addEventListener("change", function (ev) {
     render();
     return;
   }
-  if (/^xp_/.test(t.id)) {
-    var xa = acc(),
-      xs = xpState(xa);
-    if (t.id === "xp_season") xs.season = t.value;
-    else if (t.id === "xp_cur") {
-      xs.curLv = Math.max(1, +t.value || 1);
-      if (xs.targetLv < xs.curLv) xs.targetLv = xs.curLv;
-      xs.charPts = Math.round(xs.curLv * 100 + xs.xpPct);
-    } else if (t.id === "xp_tgt") xs.targetLv = Math.max(xs.curLv, +t.value || xs.curLv);
-    else if (t.id === "xp_pct") {
-      xs.xpPct = Math.max(0, Math.min(99.9, +t.value || 0));
-      xs.charPts = Math.round(xs.curLv * 100 + xs.xpPct);
-    } else if (t.id === "xp_pts") {
-      xs.charPts = Math.max(0, Math.round(+t.value || 0));
-      xs.xpPct = Math.max(0, Math.min(99.9, xs.charPts - xs.curLv * 100));
-    } else if (t.id === "xp_exact") xs.exactXp = Math.max(0, pn(t.value) || 0);
-    else if (t.id === "xp_bed") xs.bedXpHr = Math.max(0, pn(t.value) || 0);
-    else if (t.id === "xp_custom") xs.customNextXp = Math.max(0, pn(t.value) || 0);
-    else if (t.id === "xp_useExact") xs.useExact = t.checked;
-    save();
-    render();
-    return;
-  }
   if (/^pm_/.test(t.id)) {
     var pa = acc(),
       ps = primoState(pa),
@@ -6279,6 +6808,23 @@ document.addEventListener("change", function (ev) {
   render();
 });
 document.addEventListener("input", function (ev) {
+  if (S.tab === "xp" && (ev.target.id === "xp_pct" || ev.target.id === "xp_exact" || ev.target.id === "xp_cur")) {
+    var xs = xpState(acc()),
+      cur = Math.max(1, Math.floor(+val("xp_cur") || +xs.curLv || 1)),
+      req = xpForLevel(cur, +xs.customNextXp || 0),
+      pctInput = document.getElementById("xp_pct"),
+      exactInput = document.getElementById("xp_exact");
+    if (ev.target.id === "xp_pct" && pctInput && exactInput) {
+      var pct = Math.max(0, Math.min(100, +pctInput.value || 0));
+      exactInput.value = Math.round(req * pct / 100);
+    } else if (ev.target.id === "xp_exact" && pctInput && exactInput) {
+      var exact = Math.max(0, +exactInput.value || 0);
+      pctInput.value = req > 0 ? (exact / req * 100).toFixed(2).replace(/\.?0+$/, "") : "0";
+    } else if (ev.target.id === "xp_cur") {
+      var activePct = pctInput ? Math.max(0, Math.min(100, +pctInput.value || 0)) : 0;
+      if (exactInput) exactInput.value = Math.round(req * activePct / 100);
+    }
+  }
   if (ev.target.id !== "zoneSearch") return;
   ZQ = ev.target.value;
   var start = ev.target.selectionStart;
@@ -6307,6 +6853,20 @@ document.addEventListener("keydown", function (ev) {
   t.click();
 });
 setInterval(tick, 30000);
+setInterval(function () {
+  if (S.tab === "xp") render();
+}, 60000);
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && S.tab === "xp") render();
+});
+document.addEventListener("toggle", function (ev) {
+  var target = ev.target,
+    id = target && target.dataset ? target.dataset.progSeason : null;
+  if (id) PROGSEASONCOLLAPSED[id] = !target.open;
+  if (target && target.classList && target.classList.contains("prog-upcoming")) {
+    PROGSEASONCOLLAPSED.upcomingEvents = !target.open;
+  }
+}, true);
 render();
 
 document.addEventListener("keydown", function (ev) {

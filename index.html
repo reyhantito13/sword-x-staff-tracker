@@ -22,9 +22,9 @@
   <body>
     <main>
       <div class="top">
-        <h1>Sword x Staff Progression</h1>
-        <span class="mu" id="clock"></span
-        ><span class="lg" role="group" aria-label="Language"
+        <button type="button" class="hbtn nav-toggle" id="navToggle" aria-label="Open navigation" aria-controls="tabs" aria-expanded="false">☰</button>
+        <h1 id="pageTitle">Progress</h1>
+        <span class="lg" role="group" aria-label="Language"
           ><button data-lang="en" class="on" aria-pressed="true">EN</button
           ><button data-lang="id" aria-pressed="false">ID</button></span
         ><button
@@ -47,8 +47,8 @@
           ?
         </button>
       </div>
-      <div class="mu" id="lsnote" style="font-size: 12px; margin: 2px 0 8px"></div>
       <div class="tabs" id="tabs" role="tablist"></div>
+      <button type="button" class="nav-backdrop" id="navBackdrop" aria-label="Close navigation" tabindex="-1"></button>
       <div class="accs" id="accs"></div>
       <div id="view"></div>
       <div id="toast" role="status" aria-live="polite"></div>
