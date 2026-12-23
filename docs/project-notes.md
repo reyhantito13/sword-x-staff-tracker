@@ -41,4 +41,5 @@ Urutan link CSS di `index.html` dipertahankan:
 - `js/pages/progress.js` — **fungsi:** implementasi halaman Progress (`vProg`, trend, table/cards, season groups) dipisahkan dari `app.js` dan dimuat sebelum `app.js`.
 - `js/pages/xp-counter.js` — **fungsi:** implementasi XP Counter (`xpMaxLevel`, estimasi level/XP, upcoming targets, summary, dan `vXp`) dipisahkan dari `app.js`.
 - `js/pages/calendar.js` — **fungsi:** implementasi Calendar (`CAL`, month/agenda, filter, dan `vCal`) dipisahkan dari `app.js`.
-- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> pages/xp-counter.js -> pages/calendar.js -> app.js -> sync.js -> intro.js`.
+- `js/pages/opened-areas.js` — **fungsi:** implementasi halaman Opened Areas (`vTodo`) dipisahkan dari `app.js`; helper zone tetap berada di `app.js` sampai tahap helper shared dipindahkan.
+- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> pages/xp-counter.js -> pages/calendar.js -> pages/opened-areas.js -> app.js -> sync.js -> intro.js`.
