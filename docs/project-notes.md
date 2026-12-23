@@ -44,4 +44,5 @@ Urutan link CSS di `index.html` dipertahankan:
 - `js/pages/opened-areas.js` — **fungsi:** implementasi halaman Opened Areas (`vTodo`) dipisahkan dari `app.js`; helper zone tetap berada di `app.js` sampai tahap helper shared dipindahkan.
 - `js/pages/gift-code.js` — **fungsi:** helper dan implementasi Gift Code (`codeExpired`, `codeTag`, `codeCard`, `vCodes`) dipisahkan dari `app.js`.
 - `js/pages/schedule.js` — **fungsi:** Schedule helpers/forms/list (`planFields`, `planRow`, `jobSection`, `vPlan`) dipisahkan dari `app.js`.
-- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> pages/xp-counter.js -> pages/calendar.js -> pages/opened-areas.js -> pages/gift-code.js -> pages/schedule.js -> app.js -> sync.js -> intro.js`.
+- `js/pages/accounts-settings.js` — **fungsi:** Accounts/Accounts Backup (`vSetup`) dan Settings (`vSet`) dipisahkan dari `app.js`; helper backup tetap pada `app.js` sampai tahap helper dipindahkan.
+- `index.html` — **urutan pemuatan shared JS:** `i18n.js -> common.js -> data/demo -> storage.js -> pages/all.js -> pages/progress.js -> pages/xp-counter.js -> pages/calendar.js -> pages/opened-areas.js -> pages/gift-code.js -> pages/schedule.js -> pages/accounts-settings.js -> app.js -> sync.js -> intro.js`.
