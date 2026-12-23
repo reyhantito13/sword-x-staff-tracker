@@ -1,6 +1,8 @@
 # sword-x-staff-tracker
 
-A simple static website to track your day-by-day **Sword x Staff** account progress. It also includes an event schedule, region and dungeon openings, job changes, gift codes, and to-dos. All data is stored in the browser's `localStorage`; there is no backend.
+A responsive, browser-based progression tracker for **Sword x Staff**. It helps players monitor multiple accounts, daily progress, XP and Primostar goals, schedules, opened areas, gift codes, and to-dos. The app is built with plain HTML, CSS, and JavaScript, and primary account data is stored in the browser's `localStorage`.
+
+The project is also suitable as a portfolio example: it demonstrates a dependency-free static application, responsive UI, localization, browser persistence and backup/restore flows, web app manifest metadata, and a small optional Cloudflare Worker/D1 integration.
 
 ## Features
 
@@ -9,11 +11,22 @@ A simple static website to track your day-by-day **Sword x Staff** account progr
 - Daily progress cards for CP, level, and Dawnium, with change markers from the previous record.
 - Comparison table of all accounts by server day, with latest-stat summaries, account/metric filters, day-order controls, and sticky headers.
 - Calendar and schedule list (regions, dungeons, events, seasons, job changes), editable and importable from text.
+- XP and Primostar calculations for progression planning.
 - Region currency tracking, per-account opened-area checklists, and a copy-friendly gift code list.
 - Full backup and per-category backup: export/import JSON, download files, and copy as text or TSV.
 - Confirmation prompts for destructive actions and imports, with undo where available.
 - Indonesian and English UI, light and dark theme, and an onboarding guide.
-- Works offline after the first load. It can be installed as a PWA in supporting browsers.
+- Includes a web app manifest for install-capable browser metadata.
+
+## Using the website
+
+1. Open the **Akun** (Accounts) tab and set the account name, Day 1 (server open date), and job path.
+2. On **Semua akun** or **Progres**, tap ✎ to fill in CP, level, and Dawnium for today.
+3. Use **Kalender** and **Jadwal** to view or edit events. Import from text uses one line per schedule: `day | type | name | note | tier=CP | level | until day | repeat | stop`.
+4. Use **Area Dibuka** to track opened zones per account. Filter by status, region, access type, or search, then check or uncheck all currently shown areas. Use **Gift Code** to keep a redeem code list you can copy in one tap.
+5. Use **Pengaturan** (Settings) to back up or restore data.
+
+Browser data belongs to the browser profile and origin where it was created. Export a backup before clearing site data or moving to another device/browser.
 
 ## Run locally
 
@@ -34,17 +47,34 @@ This project has no build step. Upload the folder (or push it to a Git repositor
 
 - **GitHub Pages**: Settings → Pages → deploy from branch (root).
 - **Netlify / Vercel / Cloudflare Pages**: connect the repository, leave the build command empty, and set the publish directory to the project root.
-- **Any web server**: copy `index.html`, `css/`, `js/`, `icon.svg`, and `manifest.webmanifest`.
+- **Any web server**: copy `index.html`, `css/`, `js/`, `data/`, `icon.svg`, and `manifest.webmanifest`.
 
-Keep the relative paths (`css/style.css`, `js/i18n.js`, `js/zone-data.js`, `js/demo-account.js`, `js/app.js`, `js/intro.js`) unchanged when you deploy.
+Keep the relative asset paths unchanged. The page loads the split stylesheets from `css/base.css`, `css/opened-areas.css`, `css/shared.css`, `css/schedule-all.css`, `css/accounts-settings.css`, `css/progress.css`, `css/xp.css`, `css/calendar.css`, and `css/shared-tail.css`.
 
-## Usage
+Application JavaScript is loaded from `js/i18n.js`, `js/common.js`, data/helper scripts, page modules under `js/pages/`, `js/app.js`, optional `js/sync.js`, and `js/intro.js`. [index.html](index.html) is the source of truth for the load order.
 
-1. Open the **Akun** (Accounts) tab and set the account name, Day 1 (server open date), and job path.
-2. On the **Semua akun** or **Progres** tab, tap ✎ to fill in CP, level, and Dawnium for today.
-3. Use **Kalender** and **Jadwal** to view or edit events. Import from text uses one line per schedule: `day | type | name | note | tier=CP | level | until day | repeat | stop`.
-4. Use **Area Dibuka** to track opened zones per account. Filter by status, region, access type, or search, then check or uncheck all currently shown areas. Use **Gift Code** to keep a list of redeem codes that you can copy in one tap.
-5. Use **Pengaturan** (Settings) to back up or restore data.
+## Project architecture
+
+- `index.html` — application shell and script/stylesheet load order.
+- `css/` — base/theme styles plus page-specific and shared component stylesheets.
+- `js/pages/` — page modules for accounts/settings, All accounts, Progress, XP Counter, Calendar, Opened Areas, Gift Codes, and Schedule.
+- `js/app.js` — shared application navigation and remaining central behavior.
+- `js/common.js`, `js/i18n.js`, `js/storage.js` — shared utilities, translations/themes, and browser persistence/migration.
+- `js/*-data.js` / `data/` — bundled game/zone reference data.
+- `worker/` — optional Cloudflare Worker/D1 backend for public data synchronization and private account backup.
+
+The main static app does not require a backend. The optional `worker/` integration is separate and can be configured for public schedule/code sync and offline-first private backups.
+
+## For recruiters and reviewers
+
+This project shows implementation work across product requirements and browser application architecture:
+
+- plain JavaScript state/UI implementation without framework or runtime dependencies;
+- responsive layouts and light/dark themes with Indonesian and English localization;
+- browser storage migrations, JSON backup/restore, per-category export/import, and web app manifest metadata;
+- page-level separation of a large static application into shared and feature-specific CSS/JavaScript modules;
+- optional cloud synchronization with a Cloudflare Worker/D1 backend;
+- practical handling of account data, server-day calculations, recurring schedules, and game progression calculations.
 
 ## Backup format
 

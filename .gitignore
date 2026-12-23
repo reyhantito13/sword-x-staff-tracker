@@ -17,6 +17,7 @@ sxs-*.txt
 # Local workspace & OS files
 .freebuff/
 .cloud-attachments/
+/docs
 docs/CLOUDFLARE_MIGRATION.md
 docs/project-notes.md
 .DS_Store
