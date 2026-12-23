@@ -1,0 +1,280 @@
+﻿.prog-toolbar {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.prog-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
+  margin:8px 0;
+}
+.prog-summary .st { padding:10px 12px; }
+.prog-change { display:block; color:var(--text-muted); font-size:12px; }
+.prog-info { display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 12px; color:var(--text-muted); font-size:13px; }
+.prog-toolbar { align-items:center; flex-wrap:wrap; }
+.prog-view-switch { display:flex; gap:4px; }
+.prog-trend-wrapper { position:relative; z-index:0; }
+.prog-trend-wrapper .trend-box { overflow:hidden; }
+.prog-trend-wrapper .trend-svg { height:220px; max-height:220px; }
+.prog-trend-wrapper .trend-box:not([open]) { padding-bottom:8px; }
+.prog-trend-wrapper .trend-box:not([open]) .trend-head,
+.prog-trend-wrapper .trend-box:not([open]) .form,
+.prog-trend-wrapper .trend-box:not([open]) .trend-svg,
+.prog-trend-wrapper .trend-box:not([open]) .trend-leg { display:none; }
+.prog-toolbar { position:relative; z-index:2; margin-top:16px; }
+.prog-table-wrap { overflow-x:hidden; }
+.prog-table { width:100%; border-collapse:collapse; font-size:13px; }
+.prog-table th,.prog-table td { border-bottom:1px solid var(--border); padding:8px; text-align:left; }
+.prog-table .prog-today { background:var(--surface-2); }
+.prog-empty-row { color:var(--text-muted); text-align:center; }
+.prog-bottom { margin-top:16px; }
+.prog-upcoming { margin:12px 0; }
+.prog-upcoming > summary.xp-upcoming-head {
+  display:list-item;
+  cursor:pointer;
+  margin:0;
+  padding:8px 0;
+}
+.prog-upcoming > summary.xp-upcoming-head h3 {
+  display:inline;
+  margin:0;
+}
+.prog-upcoming > .xp-target-list {
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:6px;
+  padding-top:4px;
+}
+.prog-upcoming .xp-target-card {
+  grid-template-columns:1fr;
+  align-items:start;
+  gap:12px;
+  padding:8px 10px;
+}
+.prog-upcoming .xp-target-card > div:first-child {
+  display:grid !important;
+  gap:3px;
+}
+.prog-upcoming .xp-category,
+.prog-upcoming .xp-target-card b,
+.prog-upcoming .xp-target-card small {
+  display:block;
+  white-space:normal;
+}
+.prog-upcoming .xp-target-meta {
+  justify-content:flex-start;
+  text-align:left;
+}
+@media (max-width: 900px) {
+  .prog-upcoming > .xp-target-list {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 640px) {
+  .prog-upcoming > .xp-target-list {
+    grid-template-columns:1fr !important;
+  }
+}
+.prog-season-card { border:1px solid var(--border); border-radius:var(--radius); margin:8px 0; overflow:hidden; }
+.prog-season-ban { position:relative; border-radius:var(--radius) var(--radius) 0 0; }
+.prog-season-ban-meta { color:var(--text-muted); font-size:12px; }
+.prog-season-card {
+  border: 0;
+  background: transparent;
+  margin: 8px 0;
+  overflow: visible;
+}
+.prog-season-card > summary {
+  cursor:pointer;
+}
+.prog-season-ban {
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  background:var(--surface);
+  padding:10px 12px;
+  position:relative;
+}
+.prog-season-ban-content { display:inline-grid; padding-right:190px; }
+.prog-season-card:not([open]) > .prog-season-ban .prog-show-future { display:none; }
+.prog-season-ban .prog-show-future {
+  position:absolute;
+  right:12px;
+  top:50%;
+  transform:translateY(-50%);
+  min-height:32px;
+  margin:0;
+  font-size:13px;
+}
+.prog-season-ban-content {
+  display:inline-grid;
+  vertical-align:top;
+  max-width:calc(100% - 24px);
+}
+.prog-season-card.active .prog-season-ban {
+  border-left:3px solid var(--primary);
+}
+.prog-season-ban-content { gap:2px; line-height:1.25; }
+.prog-season-ban-content b {
+  font-size:16px;
+  font-weight:700;
+}
+.prog-season-ban-meta {
+  color:var(--text-muted);
+  font-size:13px;
+}
+.prog-season-title {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:8px;
+}
+.prog-season-status {
+  border:1px solid var(--border);
+  border-radius:999px;
+  padding:2px 8px;
+  font-size:12px;
+  color:var(--text-muted);
+}
+.prog-season-status.active { color:var(--primary); border-color:var(--primary); }
+.prog-season-status.done { color:var(--success); border-color:var(--success); }
+.prog-season-status.upcoming { color:var(--warning); border-color:var(--warning); }
+.prog-season-active {
+  display:grid;
+  gap:4px;
+  color:var(--text-muted);
+  font-size:13px;
+  margin-top:2px;
+}
+.prog-season-progress {
+  width:100%;
+  height:3px;
+  overflow:hidden;
+  border-radius:999px;
+  background:var(--surface-2);
+}
+.prog-season-progress i {
+  display:block;
+  height:100%;
+  background:var(--primary);
+}
+.prog-toggle-marker {
+  width:20px;
+  height:20px;
+  display:inline-grid;
+  place-items:center;
+  border:0;
+  background:transparent;
+  color:var(--text);
+  cursor:pointer;
+  font-size:12px;
+  line-height:1;
+  padding:0;
+}
+.prog-toggle-marker:hover { background:transparent; }
+.prog-season-day { margin-left:32px; }
+.prog-season-card.collapsed .prog-season-ban { border-bottom:0; }
+.prog-day-link { border:0; background:transparent; color:var(--text); padding:0; cursor:pointer; }
+.prog-day-sheet { max-width:620px; }
+@media(max-width:767px){
+  .prog-summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .prog-table th:nth-child(5),.prog-table td:nth-child(5),.prog-table th:nth-child(6),.prog-table td:nth-child(6),.prog-table th:nth-child(7),.prog-table td:nth-child(7){ display:none; }
+  .prog-season-ban-content { display:inline-grid; padding-right:0; max-width:100%; }
+  .prog-season-ban .prog-show-future { position:static; transform:none; display:inline-flex; margin-top:8px; }
+  .prog-table th,.prog-table td { padding:6px 4px; }
+  .prog-toolbar select { max-width:150px; }
+  .prog-trend-wrapper .trend-svg { height:200px; }
+}
+.prog-side-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mu);
+  font-size: 12px;
+}
+.prog-side-label select {
+  width: 120px;
+}
+.prog-side-nav {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.prog-trend {
+  margin: 8px 0;
+}
+.prog-trend summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.prog-trend .trend-head {
+  margin-top: 6px;
+}
+.prog-calendar-head {
+  margin: 12px 0 6px;
+}
+.prog-calendar {
+  gap: 5px;
+}
+.prog-calendar-day {
+  min-height: 86px;
+}
+.prog-calendar-day.muted {
+  opacity: 0.45;
+  cursor: default;
+}
+.prog-day-no {
+  font-size: 10px;
+  margin-top: 2px;
+}
+.prog-data-dot {
+  color: var(--ok);
+  font-size: 11px;
+}
+.prog-calendar-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin-top: 6px;
+}
+.prog-calendar-metrics span {
+  min-width: 0;
+}
+.prog-calendar-metrics small,
+.prog-calendar-metrics b {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.prog-calendar-metrics small {
+  color: var(--mu);
+  font-size: 9px;
+}
+.prog-calendar-metrics b {
+  font-size: 11px;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .prog-toolbar {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
+  .prog-calendar {
+    gap: 2px;
+  }
+  .prog-calendar-day {
+    min-height: 68px;
+    padding: 2px;
+  }
+  .prog-calendar-metrics {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .prog-calendar-metrics span:last-child {
+    display: none;
+  }
+}
+.compare-empty {
+  color: var(--mu);
+  cursor: help;
+}

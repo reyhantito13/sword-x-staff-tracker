@@ -1,0 +1,104 @@
+﻿.dlgb {
+  position: fixed;
+  inset: 0;
+  background: var(--overlay);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.dlgc {
+  background: var(--sf);
+  color: var(--tx);
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  padding: 14px 16px;
+  width: 100%;
+  max-width: 580px;
+  max-height: 88vh;
+  overflow: auto;
+}
+.dlgc h2 {
+  margin: 0 0 6px;
+}
+.dlgc textarea {
+  min-height: 170px;
+}
+.opt {
+  border: 1px solid var(--ln);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 8px 0;
+}
+.opt .mu {
+  margin-top: 4px;
+}
+details > summary {
+  cursor: pointer;
+  margin: 8px 0;
+}
+
+/* ===== Panduan penggunaan (intro) ===== */
+.hbtn {
+  width: 30px;
+  height: 30px;
+  margin-left: 4px;
+  border: 1px solid var(--ac);
+  border-radius: 50%;
+  background: var(--ac);
+  color: var(--ac2);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+.hbtn.o {
+  background: var(--sf);
+  color: var(--tx);
+  border-color: var(--ln);
+}
+.hbtn:focus-visible,
+.intro .btn:focus-visible,
+.cd:focus-visible,
+.dh[role="button"]:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+.intro p {
+  margin: 6px 0;
+}
+.intro ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.intro li {
+  margin: 5px 0;
+}
+.idots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 14px 0 10px;
+}
+.idots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ln);
+}
+.idots i.on {
+  background: var(--ac);
+}
+.inav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.inav .sp {
+  flex: 1;
+}
