@@ -1,6 +1,12 @@
 function uid() {
   return Math.random().toString(36).slice(2, 9);
 }
+var GUILD_CLASH_DEFAULT = { weekdays: [1, 3, 5], start: "07:30", end: "20:00", timezone: "WIB", attempts: 3 };
+function isGuildClashDate(date) {
+  if (!date) return false;
+  var d = new Date(String(date).slice(0, 10) + "T12:00:00Z");
+  return !isNaN(d.getTime()) && GUILD_CLASH_DEFAULT.weekdays.indexOf(d.getUTCDay()) >= 0;
+}
 function gd() {
   return new Date(Date.now() + 36e5).toISOString().slice(0, 10);
 }

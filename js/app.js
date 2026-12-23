@@ -883,7 +883,7 @@ function vCalLegacy() {
   for (var k = 1; k <= nd; k++) {
     var ds = CAL.m + "-" + (k < 10 ? "0" + k : k),
       d = diff(a.created, ds) + 1,
-      it = d >= 1 ? itemsOn(d) : [],
+      it = d >= 1 ? itemsOn(d, ds) : [],
       ss =
         d >= 1
           ? S.plan.filter(function (x) {
@@ -1505,7 +1505,7 @@ function catData(c) {
       }),
     };
   }
-  return { _cat: "schedule", plan: S.plan, jobs: S.jobs, tips: S.tips || {} };
+  return { _cat: "schedule", plan: S.plan, jobs: S.jobs, tips: S.tips || {}, guildClash: S.guildClash || GUILD_CLASH_DEFAULT };
 }
 function applyCat(o) {
   var c = o._cat;
@@ -1516,6 +1516,7 @@ function applyCat(o) {
       S.plan = o.plan;
       S.jobs = o.jobs;
       S.tips = o.tips || {};
+      S.guildClash = o.guildClash || JSON.parse(JSON.stringify(GUILD_CLASH_DEFAULT));
       S.seedR = 1;
       S.seedE = 1;
       return "schedule";

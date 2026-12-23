@@ -32,6 +32,7 @@
 .cal-region,.cal-label.cal-region { border-left-color:var(--warning); }
 .cal-job,.cal-label.cal-job { border-left-color:var(--success); }
 .cal-event,.cal-label.cal-event { border-left-color:var(--primary); }
+.cal-guild,.cal-label.cal-guild { border-left-color:var(--primary); }
 .cal-more { color:var(--text-muted); font-size:11px; }
 .cal-agenda { display:grid; gap:8px; }
 .cal-agenda-row { width:100%; display:grid; grid-template-columns:36px 52px 1fr; gap:8px; align-items:start; text-align:left; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); padding:10px 12px; cursor:pointer; }

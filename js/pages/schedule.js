@@ -279,6 +279,20 @@ function vPlan() {
     '">' +
     (PIMP ? TX("Tutup") : TX("\u21ea Impor")) +
     "</button></div>";
+  h +=
+    '<div class="box" style="padding:10px 12px;margin:8px 0"><b>' +
+    TX("Guild Clash") +
+    '</b><div class="mu" style="margin-top:4px">' +
+    TX("Senin, Rabu, Jumat") +
+    " · 07:30–20:00 " +
+    TX("WIB") +
+    " · " +
+    TX("3 attempt") +
+    '</div><div style="margin-top:6px">' +
+    TX("Prioritaskan menargetkan musuh yang bisa Anda kalahkan, jika memungkinkan saat HP penuh.") +
+    "</div><div class=\"mu\" style=\"margin-top:4px\">" +
+    TX("Perhitungan Contribution Point didasarkan pada tipe stronghold musuh dan damage yang diberikan.") +
+    "</div></div>";
   if (PADD)
     h +=
       '<div class="box" style="padding:10px 12px;margin:8px 0"><b>' +

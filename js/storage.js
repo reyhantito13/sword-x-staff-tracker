@@ -39,6 +39,7 @@ function def() {
     log: logs,
     cval: cval,
     zoneOpened: zoneOpened,
+    guildClash: JSON.parse(JSON.stringify(GUILD_CLASH_DEFAULT)),
     sel: accountId,
     tab: "prog",
     ahead: 10,
@@ -64,6 +65,12 @@ if (!S || !S.accounts) {
 
 function migrate() {
   S.seasonStarts = S.seasonStarts || {};
+  S.guildClash = S.guildClash && typeof S.guildClash === "object" ? S.guildClash : JSON.parse(JSON.stringify(GUILD_CLASH_DEFAULT));
+  S.guildClash.weekdays = GUILD_CLASH_DEFAULT.weekdays.slice();
+  S.guildClash.start = S.guildClash.start || GUILD_CLASH_DEFAULT.start;
+  S.guildClash.end = S.guildClash.end || GUILD_CLASH_DEFAULT.end;
+  S.guildClash.timezone = S.guildClash.timezone || GUILD_CLASH_DEFAULT.timezone;
+  S.guildClash.attempts = GUILD_CLASH_DEFAULT.attempts;
   var mirailLegacy = (S.accounts || []).filter(function (a) { return a.id === "a1" || /^Mirail$/i.test(a.name || ""); })[0],
     season2Legacy = (S.plan || []).filter(function (p) { return p.type === "season" && (/Season\s*2/i.test(p.name || "") || /S2/i.test(p.id || "")); })[0];
   if (mirailLegacy && season2Legacy) {
