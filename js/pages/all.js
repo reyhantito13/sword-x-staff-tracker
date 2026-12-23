@@ -1,0 +1,171 @@
+function vAll() {
+  var today = gd(),
+    h =
+      "<h2>" +
+      TX("Ringkasan hari ini") +
+      '</h2><p class="mu">' +
+      TX("Ketuk ✎ untuk memperbarui CP, level, Dawnium, dan currency region. Nilai awal diambil dari data terakhir.") +
+      '</p><div class="form" style="align-items:center"><label class="fl"><span>' +
+      TX("Tampilan semua akun") +
+      '</span><select id="allView"><option value="compact"' +
+      (ALLVIEW === "compact" ? " selected" : "") +
+      ">" +
+      TX("Ringkas") +
+      '</option><option value="full"' +
+      (ALLVIEW === "full" ? " selected" : "") +
+      ">" +
+      TX("Lengkap") +
+      '</option><option value="minimal"' +
+      (ALLVIEW === "minimal" ? " selected" : "") +
+      ">" +
+      TX("Minimal") +
+      "</option></select></label></div>";
+  if (!S.bk || diff(S.bk, gd()) >= 7)
+    h +=
+      '<div class="ban"><div class="mu">' +
+      TX("Data hanya tersimpan di browser ini. Belum ada backup terbaru.") +
+      ' <button class="btn o" data-a="gotoset" style="padding:1px 8px">' +
+      TX("Buat backup") +
+      "</button></div></div>";
+  S.accounts.forEach(function (a) {
+    var td = diff(a.created, today) + 1,
+      l = L(a.id, td),
+      fl = l.cp != null || l.lv != null || l.dw != null,
+      ed = QEDIT === a.id && td >= 1,
+      g = function (f) {
+        return eff(a.id, td, f);
+      },
+      mc = fl ? "" : "color:var(--mu)";
+    var btns =
+      td < 1
+        ? ""
+        : ed
+          ? '<button class="ib" data-a="saveQuick" data-id="' +
+            a.id +
+            '" title="' +
+            TX("Simpan") +
+            '" aria-label="' +
+            TX("Simpan") +
+            '">✓</button><button class="ib" data-a="cancelQ" title="' +
+            TX("Batal") +
+            '" aria-label="' +
+            TX("Batal") +
+            '">✕</button>'
+          : '<button class="ib" data-a="editQ" data-id="' + a.id + '" title="Edit" aria-label="Edit">✎</button>';
+    h +=
+      '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><div><b>' +
+      esc(a.name) +
+      "</b>" +
+      (a.job ? ' <span class="mu">' + esc(a.job) + "</span>" : "") +
+      '<div class="mu">' +
+      (td < 1 ? TX("Server belum dibuka") : "Day " + td + " · " + (fl ? TX("sudah diisi") : TX("belum diisi"))) +
+      '</div></div><div style="display:flex;gap:6px">' +
+      btns +
+      "</div></div>";
+    if (td >= 1) {
+      if (ed)
+        h +=
+          '<div class="in3"><label>CP<input id="q_' +
+          a.id +
+          '_cp" value="' +
+          fmtIn(g("cp")) +
+          '" inputmode="decimal"></label><label>Level<input id="q_' +
+          a.id +
+          '_lv" value="' +
+          (g("lv") == null ? "" : g("lv")) +
+          '" inputmode="numeric"></label><label>Dawnium<input id="q_' +
+          a.id +
+          '_dw" value="' +
+          fmtIn(g("dw")) +
+          '" inputmode="decimal"></label></div>' +
+          curInputs(a);
+      else
+        h +=
+          '<div class="in3 sv"><div class="st"><b style="' +
+          mc +
+          '">' +
+          (g("cp") != null ? fmt(g("cp")) : "-") +
+          dayGain(a.id, td, "cp") +
+          '</b><span class="mu">CP</span></div><div class="st"><b style="' +
+          mc +
+          '">' +
+          (g("lv") != null ? g("lv") : "-") +
+          dayGain(a.id, td, "lv") +
+          '</b><span class="mu">Level</span></div><div class="st"><b style="' +
+          mc +
+          '">' +
+          (g("dw") != null ? fmt(g("dw")) : "-") +
+          dayGain(a.id, td, "dw") +
+          '</b><span class="mu">Dawnium</span></div></div>';
+      var rd = ready(a, td),
+        tdy = "";
+      if (ALLVIEW !== "minimal") h += rd + xpAccountEtaHtml(a);
+      var op = S.plan
+        .filter(function (p) {
+          return (
+            hit(p, td) &&
+            !(p.type === "dungeon" && rd) &&
+            (td - p.day) % (p.every > 0 ? p.every : 1e9) === 0 &&
+            !(p.type === "event" && p.end > p.day)
+          );
+        })
+        .map(function (p) {
+          return { t: p.type, l: TY[p.type] || "", n: p.name };
+        });
+      S.jobs.forEach(function (j) {
+        if (j.day === td) {
+          var jt = jobTarget(a, j);
+          op.push({ t: "job", l: "Job change", n: j.name + (jt ? " → " + jt : "") });
+        }
+      });
+      op.forEach(function (x) {
+        tdy +=
+          '<div class="ms ' +
+          x.t +
+          ' up"><span class="mu">' +
+          x.l +
+          "</span> <b>" +
+          esc(x.n) +
+          '</b> <span class="tag live">' +
+          TX("hari ini") +
+          "</span></div>";
+      });
+      var run = S.plan
+        .filter(function (p) {
+          return plen(p) > 1 && isMulti(p) && (p.type === "season" ? endsOn(p, td) : startsOn(p, td) || endsOn(p, td));
+        })
+        .map(function (p) {
+          return {
+            t: p.type,
+            l: TY[p.type] || "",
+            n: p.name,
+            s: p.type !== "season" && startsOn(p, td),
+            e: endsOn(p, td),
+            len: plen(p),
+          };
+        });
+      run.forEach(function (r) {
+        tdy +=
+          '<div class="ms ' +
+          r.t +
+          ' up"><span class="mu">' +
+          r.l +
+          "</span> <b>" +
+          esc(r.n) +
+          "</b> " +
+          (r.s ? '<span class="tag live">' + TX("mulai hari ini · ") + Nn(r.len, "hari") + "</span>" : "") +
+          (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
+          "</div>";
+      });
+      if (ALLVIEW === "full") {
+        h += ed ? tdy : upCur(a, td, tdy);
+        h += stamHtml(td);
+        h += dailyChecklistHtml(a);
+      } else if (ALLVIEW === "compact") {
+        h += ed ? tdy : upCur(a, td, tdy);
+      }
+    }
+    h += "</div>";
+  });
+  return h;
+}

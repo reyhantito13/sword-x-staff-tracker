@@ -1,0 +1,68 @@
+function uid() {
+  return Math.random().toString(36).slice(2, 9);
+}
+function gd() {
+  return new Date(Date.now() + 36e5).toISOString().slice(0, 10);
+}
+function addD(d, n) {
+  return new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+}
+function diff(a, b) {
+  return Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+}
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function pn(s) {
+  s = String(s).trim().toLowerCase().replace(/,/g, "");
+  if (!s) return null;
+  var m = s.match(/^(\d+\.?\d*)\s*([kmb])?$/);
+  if (!m) return NaN;
+  return +m[1] * ({ k: 1e3, m: 1e6, b: 1e9 }[m[2]] || 1);
+}
+function fmt(n) {
+  if (n == null || n === "") return "";
+  var u = [
+    [1e9, "B"],
+    [1e6, "M"],
+    [1e3, "K"],
+  ];
+  for (var i = 0; i < 3; i++) if (n >= u[i][0]) return +(n / u[i][0]).toFixed(3) + u[i][1];
+  return String(n);
+}
+function fmtIn(n) {
+  if (n == null || n === "") return "";
+  if (typeof n !== "number") return String(n);
+  return Math.round(pn(fmt(n))) !== n ? String(n) : fmt(n);
+}
+function findById(list, id) {
+  return (list || []).filter(function (x) {
+    return x.id === id;
+  })[0];
+}
+function curTheme() {
+  var t = document.documentElement.dataset.theme;
+  if (t === "light" || t === "dark") return t;
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function themeUI() {
+  var b = document.getElementById("themeBtn");
+  if (!b) return;
+  var dark = curTheme() === "dark",
+    l = TX(dark ? "Tema terang" : "Tema gelap");
+  b.textContent = dark ? "\u2600" : "\u263e";
+  b.title = l;
+  b.setAttribute("aria-label", l);
+}
+function tick() {
+  var s = Math.max(0, Math.floor((Date.parse(gd()) + 864e5 - 36e5 - Date.now()) / 1000));
+  var clock = document.getElementById("clock");
+  if (clock)
+    clock.textContent =
+      "Reset: 06:00 AM WIB (UTC+7) · " + Math.floor(s / 3600) + TX(" j ") + Math.floor((s % 3600) / 60) + TX(" m lagi");
+  if (S.tab === "all" && !QEDIT && !DEDIT) {
+    document.getElementById("view").innerHTML = vAll();
+  }
+}
