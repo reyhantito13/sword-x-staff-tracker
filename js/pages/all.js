@@ -31,7 +31,10 @@ function vAll() {
       g = function (f) {
         return eff(a.id, td, f);
       },
-      mc = fl ? "" : "color:var(--mu)";
+      mc = fl ? "" : "color:var(--mu)",
+      hidden = !!(S.allHidden || {})[a.id],
+      // A collapsed account renders like the minimal view.
+      view = ALLVIEW === "full" && hidden ? "minimal" : ALLVIEW;
     var btns =
       td < 1
         ? ""
@@ -48,6 +51,12 @@ function vAll() {
             TX("Batal") +
             '">✕</button>'
           : '<button class="ib" data-a="editQ" data-id="' + a.id + '" title="Edit" aria-label="Edit">✎</button>';
+    if (ALLVIEW === "full" && td >= 1) {
+      var tip = TX(hidden ? "Tampilkan detail" : "Sembunyikan detail");
+      btns =
+        '<button class="ib" data-a="toggleAcc" data-id="' + a.id + '" title="' + tip + '" aria-label="' + tip +
+        '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button>" + btns;
+    }
     h +=
       '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><div><b>' +
       esc(a.name) +
@@ -95,7 +104,7 @@ function vAll() {
           '</b><span class="mu">Dawnium</span></div></div>';
       var rd = ready(a, td),
         tdy = "";
-      if (ALLVIEW !== "minimal") h += rd;
+      if (view !== "minimal") h += rd;
       var op = S.plan
         .filter(function (p) {
           return (
@@ -152,8 +161,8 @@ function vAll() {
           (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
           "</div>";
       });
-      if (ed || ALLVIEW !== "full") h += guildToolHtml(a);
-      if (ALLVIEW === "full") {
+      if (ed || view !== "full") h += guildToolHtml(a);
+      if (view === "full") {
         h += ed ? tdy : upCur(a, td, tdy);
         h += stamHtml(td);
         h +=

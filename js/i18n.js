@@ -541,6 +541,8 @@ var EN = {
   "Atur weekly checklist": "Edit weekly checklist",
   "Tambah weekly task": "Add weekly task",
   "sejak": "since",
+  "Tampilkan detail": "Show details",
+  "Sembunyikan detail": "Hide details",
   "Tersimpan": "Saved",
   "Tools guild": "Guild tools",
   "Habis": "Expired",

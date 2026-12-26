@@ -4166,6 +4166,11 @@ var CLICK_ACTIONS = {
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
   },
+  toggleAcc: function (d) {
+    S.allHidden = S.allHidden || {};
+    if (S.allHidden[d.id]) delete S.allHidden[d.id];
+    else S.allHidden[d.id] = 1;
+  },
   saveDaily: function (d) {
     var weekly = d.id.indexOf("wt_") === 0 || d.key.indexOf("w:") === 0,
       t = findById((weekly ? S.weeklyTasks : S.dailyTasks) || [], d.id),
