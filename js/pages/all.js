@@ -152,10 +152,13 @@ function vAll() {
           (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
           "</div>";
       });
+      if (ed || ALLVIEW !== "full") h += guildToolHtml(a);
       if (ALLVIEW === "full") {
         h += ed ? tdy : upCur(a, td, tdy);
         h += stamHtml(td);
-        h += dailyChecklistHtml(a) + dailyChecklistHtml(a, true);
+        h +=
+          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:16px;align-items:start">' +
+          dailyChecklistHtml(a) + dailyChecklistHtml(a, true) + "</div>";
       }
     }
     h += "</div>";

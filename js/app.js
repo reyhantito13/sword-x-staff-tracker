@@ -42,7 +42,13 @@ function seedDailyTasks() {
       S.weeklyTasks.push(t);
     });
   }
-  if (S.seedD) return;
+  function seedClash() {
+    if (S.seedGC) return;
+    S.seedGC = 1;
+    // days: 1 = Monday ... 5 = Friday
+    S.dailyTasks.push({ id: "dt_gclash", name: "Guild Clash", time: "", days: [1, 3, 5] });
+  }
+  if (S.seedD) return seedClash();
   S.seedD = 1;
   [
     { id: "dt_conquest", name: "Conquest", time: "19:00" },
@@ -52,6 +58,7 @@ function seedDailyTasks() {
   ].forEach(function (t) {
     S.dailyTasks.push(t);
   });
+  seedClash();
 }
 seedDailyTasks();
 // Monday (server day, 06:00 WIB) of the current week.
@@ -98,8 +105,46 @@ function allOpenAttr(key, byDefault) {
     open = k in ALLOPEN ? ALLOPEN[k] : byDefault;
   return ' data-all-open="' + esc(k) + '"' + (open ? " open" : "");
 }
+// Guild production tool: each purchase adds 24 h, up to 7 x 24 h remaining.
+var GT_DAY = 864e5,
+  GT_MAX = 7 * GT_DAY;
+function guildToolLeft(accId) {
+  return Math.max(0, (+(S.guildTool || {})[accId] || 0) - Date.now());
+}
+function setGuildTool(accId, ms) {
+  S.guildTool = S.guildTool || {};
+  if (ms > 0) S.guildTool[accId] = Date.now() + ms;
+  else delete S.guildTool[accId];
+}
+function guildToolHtml(a) {
+  var left = guildToolLeft(a.id),
+    mins = Math.ceil(left / 6e4),
+    d = Math.floor(mins / 1440),
+    h = Math.floor((mins % 1440) / 60),
+    m = mins % 60,
+    id = esc(a.id),
+    editing = DEDIT === "gt:" + a.id,
+    text = left
+      ? d + " " + TX("hari") + " " + h + TX(" j ") + m + TX(" m lagi")
+      : TX((S.guildTool || {})[a.id] ? "Habis" : "Belum diatur");
+  var html =
+    '<div class="row" style="padding:4px 0;gap:6px;font-size:13px"><span class="t">' + TX("Tools guild") + ' <span class="tag ' + (left > GT_DAY ? "live" : "warn") + '">' + text +
+    '</span></span><button class="ib" data-a="gtAdd" data-id="' + id + '"' + (left + GT_DAY > GT_MAX ? " disabled" : "") + ">+24" + TX(" j ") +
+    '</button><button class="ib" data-a="gtEdit" data-id="' + id + '" aria-label="' + TX("Atur sisa waktu") + '" title="' + TX("Atur sisa waktu") + '">' +
+    (editing ? "✕" : "✎") + "</button></div>";
+  if (!editing) return html;
+  function input(key, label, value, max) {
+    return '<label class="mu">' + label + ' <input type="number" inputmode="numeric" min="0" max="' + max + '" id="gt_' + key + "_" + id +
+      '" value="' + value + '" style="width:70px"></label> ';
+  }
+  return html + '<div class="row">' + input("d", TX("hari"), d, 7) + input("h", TX("jam"), h, 23) + input("m", TX("menit"), m, 59) +
+    '<button class="ib" data-a="gtSave" data-id="' + id + '">✓</button></div>';
+}
 function dailyChecklistHtml(a, weekly) {
-  var tasks = (weekly ? S.weeklyTasks : S.dailyTasks) || [],
+  var day = new Date(gd() + "T00:00:00Z").getUTCDay(),
+    tasks = ((weekly ? S.weeklyTasks : S.dailyTasks) || []).filter(function (t) {
+      return !t.days || t.days.indexOf(day) >= 0;
+    }),
     doneMap = dailyDoneMap(a.id, weekly),
     key = (weekly ? "w:" : "") + a.id,
     title = weekly ? "Weekly checklist" : "Daily checklist",
@@ -115,9 +160,7 @@ function dailyChecklistHtml(a, weekly) {
     doneN +
     "/" +
     tasks.length +
-    ") · " +
-    TX(weekly ? "Reset Senin 06:00 WIB" : "Reset 06:00 WIB") +
-    '</summary><div class="daily-head"><button class="ib" data-a="editDaily" data-id="' +
+    ')</summary><div class="daily-head"><button class="ib" data-a="editDaily" data-id="' +
     key +
     '" title="' +
     TX(editing ? "Tutup" : "Atur " + title.toLowerCase()) +
@@ -126,8 +169,20 @@ function dailyChecklistHtml(a, weekly) {
     '">' +
     (editing ? "✕" : "✎") +
     "</button></div>";
-  h += tasks
+  // Edit mode lists every task, including ones not scheduled today.
+  h += ((editing ? (weekly ? S.weeklyTasks : S.dailyTasks) : tasks) || [])
     .map(function (t) {
+      if (editing) {
+        var tid = esc(key + "_" + t.id);
+        return (
+          '<div class="row" style="gap:6px;flex-wrap:wrap"><input type="text" id="te_name_' + tid + '" value="' + esc(TX(t.name)) +
+          '" aria-label="' + TX("Nama") + '" style="flex:1;min-width:140px">' +
+          (weekly ? "" : '<input type="time" id="te_time_' + tid + '" value="' + esc(t.time || "") + '" style="width:120px">') +
+          '<button class="ib" data-a="saveDaily" data-id="' + esc(t.id) + '" data-key="' + esc(key) + '" title="' + TX("Simpan") +
+          '" aria-label="' + TX("Simpan") + '">✓</button><button class="ib" data-a="delDaily" data-id="' + esc(t.id) + '" title="' +
+          TX("Hapus") + '" aria-label="' + TX("Hapus") + '">✕</button></div>'
+        );
+      }
       var checked = !!doneMap[t.id];
       return (
         '<div class="row"><label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer"><input type="checkbox" data-daily-done="' +
@@ -142,17 +197,8 @@ function dailyChecklistHtml(a, weekly) {
         ">" +
         esc(TX(t.name)) +
         dailyTimeTag(t.time, checked) +
-        "</span></label>" +
-        (editing
-          ? '<button class="ib" data-a="delDaily" data-id="' +
-            esc(t.id) +
-            '" title="' +
-            TX("Hapus") +
-            '" aria-label="' +
-            TX("Hapus") +
-            '">✕</button>'
-          : "") +
-        "</div>"
+        (t.id === "dt_gclash" ? ' <span class="mu">' + esc(S.guildClash.start + "-" + S.guildClash.end) + " WIB</span>" : "") +
+        "</span></label></div>"
       );
     })
     .join("");
@@ -694,6 +740,34 @@ function xpStaleHtml(st) {
     : "";
 }
 // Next dungeon / job / rank breakpoints, estimated from level only.
+function etaShort(hours) {
+  return "~" + (hours >= 24 ? Nn(Math.ceil(hours / 24), "hari") : fmtHours(hours));
+}
+// Items less than 3 days away, shown right under CP and level.
+function urgentHtml(a, td) {
+  function row(type, label, name, when) {
+    return '<div class="ms up ' + type + '"><span class="mu">' + label + "</span> <b>" + esc(name) +
+      '</b> <span class="tag warn">' + when + "</span></div>";
+  }
+  var html = upNext(td)
+      .filter(function (x) {
+        return x.d - td < 3;
+      })
+      .map(function (x) {
+        return row(x.p.type, TY[x.p.type], x.p.name, dIn(x.d - td));
+      })
+      .join(""),
+    st = xpState(a),
+    rate = Math.max(0, +st.bedXpHr || 0);
+  if (rate > 0)
+    xpUpcomingItems(st).forEach(function (x) {
+      if (x.category === "Opened Area" || x.req == null || x.req > xpMaxLevel(st)) return;
+      var hours = xpRemainingToLevel(st, x.req) / rate;
+      if (hours < 72)
+        html += row(x.category.split(" ")[0].toLowerCase(), TX(x.category), x.name + " (Lv " + x.req + ")", esc(etaShort(hours)) + "*");
+    });
+  return html;
+}
 function xpBreakpointsHtml(a) {
   var st = xpState(a),
     rate = Math.max(0, +st.bedXpHr || 0),
@@ -707,7 +781,7 @@ function xpBreakpointsHtml(a) {
       var eta = "";
       if (rate > 0 && x.req <= max) {
         timed = true;
-        eta = ' <span class="tag warn">~' + esc(fmtHours(xpRemainingToLevel(st, x.req) / rate)) + "*</span>";
+        eta = ' <span class="tag warn">' + esc(etaShort(xpRemainingToLevel(st, x.req) / rate)) + "*</span>";
       }
       return '<div class="ms up ' + x.category.split(" ")[0].toLowerCase() + '"><span class="mu">' + TX(x.category) + "</span><b>" + esc(x.name) +
         '</b> <span class="mu">' + TX("Level") + " " + x.req + "</span>" + eta + "</div>";
@@ -3499,10 +3573,9 @@ function upCur(a, td, tdy) {
       return curVal(a.id, r) != null;
     });
   var bp = xpBreakpointsHtml(a);
-  if (!tdy && !up.length && !cs.length && !bp) return "";
-  var ur = up.length || bp
-    ? '<div class="all-section"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Akan datang") +
-      '</div><div class="upr">' +
+    var ur = up.length || bp
+    ? '<details class="all-section daily-box"' + allOpenAttr("up:" + a.id, false) + "><summary>" + TX("Akan datang") +
+      '</summary><div class="upr">' +
       up
         .map(function (x) {
           return (
@@ -3521,24 +3594,24 @@ function upCur(a, td, tdy) {
         })
         .join("") +
       bp +
-      "</div></div>"
+      "</div></details>"
     : "";
   var l2 = tdy
-    ? '<div class="all-section" style="flex:1;min-width:0"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Hari ini") + '</div><div class="a2l">' + tdy + "</div></div>"
+    ? '<div class="all-section"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Hari ini") + "</div>" + tdy + "</div>"
     : "";
   var r2 = cs.length
-    ? '<div class="all-section" style="flex:1;min-width:0"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">Currency region</div><div class="a2r' +
-      (l2 ? "" : " full") +
-      '"><div class="currency-list">' +
+    ? '<details class="all-section daily-box"' + allOpenAttr("cur:" + a.id, false) + "><summary>Currency region (" + cs.length +
+      ')</summary><div class="a2r full"><div class="currency-list">' +
       cs
         .map(function (r) {
           return '<div class="cr"><span>' + esc(r) + "</span><b>" + fmt(curVal(a.id, r)) + "</b></div>";
         })
         .join("") +
-      "</div></div></div>"
+      "</div></div></details>"
     : "";
-  return (l2 || r2 ? '<div class="a2">' + l2 + r2 + "</div>" : "") + ur;
+  return l2 + urgentHtml(a, td) + ur + guildToolHtml(a) + r2;
 }
+
 function curInputs(a) {
   var RL = regionFor(a);
   return (
@@ -4057,6 +4130,26 @@ var CLICK_ACTIONS = {
     });
     TEDIT = null;
   },
+  gtAdd: function (d) {
+    var left = guildToolLeft(d.id);
+    if (left + GT_DAY > GT_MAX) return false;
+    setGuildTool(d.id, left + GT_DAY);
+  },
+  gtEdit: function (d) {
+    DEDIT = DEDIT === "gt:" + d.id ? null : "gt:" + d.id;
+  },
+  gtSave: function (d) {
+    var n = function (k) {
+        return Math.max(0, Math.floor(+val("gt_" + k + "_" + d.id) || 0));
+      },
+      ms = n("d") * GT_DAY + n("h") * 36e5 + n("m") * 6e4;
+    if (ms > GT_MAX) {
+      toast(TX("Maksimal 7 hari."), 1);
+      return false;
+    }
+    setGuildTool(d.id, ms);
+    DEDIT = null;
+  },
   editDaily: function (d) {
     DEDIT = DEDIT === d.id ? null : d.id;
   },
@@ -4072,6 +4165,20 @@ var CLICK_ACTIONS = {
     }
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
+  },
+  saveDaily: function (d) {
+    var weekly = d.id.indexOf("wt_") === 0 || d.key.indexOf("w:") === 0,
+      t = findById((weekly ? S.weeklyTasks : S.dailyTasks) || [], d.id),
+      name = val("te_name_" + d.key + "_" + d.id);
+    if (!t) return false;
+    if (!name) {
+      toast(TX("Nama tidak boleh kosong."), 1);
+      return false;
+    }
+    // Keep the original key when unchanged, so built-in names stay translatable.
+    if (name !== TX(t.name)) t.name = name;
+    if (!weekly) t.time = val("te_time_" + d.key + "_" + d.id);
+    toast(TX("Tersimpan"));
   },
   delDaily: function (d) {
     removeById(d.id.indexOf("wt_") === 0 ? "weeklyTasks" : "dailyTasks", d.id);
