@@ -6,52 +6,37 @@ var XP_SEASONS = [
   { id: "s5", name: "Season 5", cap: 260, max: 500 },
 ];
 
+// Season 2 XP values from Purrwikimania: https://www.purrwikimania.com/xp
+// Entries are the XP needed to reach levels 2-130, then Season Levels 131-186.
+var XP_S2 = [
+  80, 90, 90, 90, 90, 90, 90, 90, 100, 350,
+  355, 360, 370, 375, 390, 400, 450, 500, 500, 1483,
+  1844, 1865, 1916, 2043, 2067, 2169, 2437, 2536, 2860, 2995,
+  3607, 3794, 3876, 3996, 4261, 4289, 4510, 4928, 5086, 17203,
+  19189, 21484, 21509, 23052, 24627, 25480, 26852, 29068, 32008, 33168,
+  33332, 34095, 35628, 35929, 37680, 38331, 38878, 39016, 41731, 43128,
+  45042, 45412, 47152, 47282, 47340, 50487, 53076, 54257, 54405, 197114,
+  310414, 330204, 334735, 348791, 360389, 360701, 362826, 378632, 379059, 408765,
+  440713, 464670, 467234, 477970, 484690, 509874, 513879, 527583, 532378, 583801,
+  612907, 643189, 644274, 670957, 678226, 706678, 712891, 749807, 751452, 2904398,
+  3027527, 3032011, 3117883, 3191855, 3220513, 3258763, 3346658, 3389858, 3548753, 3631694,
+  3771824, 3796167, 3866624, 3924404, 4029348, 4101565, 4245434, 4245686, 4514881, 4566377,
+  4752888, 4866448, 5012377, 5016341, 5178619, 5229563, 5423881, 5459728, 6335318,
+  // Season Levels
+  6342809, 6791971, 7349165, 7896724, 8431041, 8948504, 9536985, 10062872, 10591166, 11201308,
+  11280750, 11334730, 11387696, 11440662, 11493628, 11546594, 11599560, 11652526, 11679009, 11731975,
+  11784941, 11811613, 11838097, 11864580, 11917547, 11970514, 12049964, 12155898, 12208865, 12261832,
+  12314799, 12394079, 12447046, 12500012, 12500012, 12526495, 12579461, 12632427, 12658910, 12711876,
+  12764842, 12817637, 12870602, 12950050, 13029499, 13082464, 13135429, 13188395, 13214878, 13267843,
+  13320809, 13372809, 13399290, 13425771, 13452251, 13478732,
+];
+// XP_TABLE[lv] = XP needed from level lv to lv + 1. Season Level XP stays flat after 186.
 var XP_TABLE = {};
+for (var xpLv = 1; xpLv < 280; xpLv++) XP_TABLE[xpLv] = XP_S2[Math.min(xpLv, XP_S2.length) - 1];
 
 function xpForLevel(lv, customNext) {
   if (customNext > 0) return customNext;
   if (XP_TABLE[lv] > 0) return XP_TABLE[lv];
   if (lv < 1) return 0;
   return Math.round(1200 * Math.pow(lv, 2.05));
-}
-
-function calcXpPlan(opts) {
-  var season =
-      XP_SEASONS.filter(function (s) {
-        return s.id === opts.season;
-      })[0] || XP_SEASONS[1],
-    cur = Math.max(1, Math.floor(+opts.curLv || 1)),
-    tgt = Math.max(cur, Math.floor(+opts.targetLv || cur)),
-    cap = season.cap,
-    nextTotal = xpForLevel(cur, +opts.customNextXp || 0),
-    inBar = opts.useExact
-      ? Math.max(0, Math.min(nextTotal, +opts.exactXp || 0))
-      : Math.max(0, Math.min(100, +opts.xpPct || 0)) * 0.01 * nextTotal,
-    normalXp = 0,
-    seasonXp = 0;
-
-  for (var lv = cur; lv < tgt; lv++) {
-    var req = lv === cur ? Math.max(0, nextTotal - inBar) : xpForLevel(lv, 0);
-    if (lv < cap) normalXp += req;
-    else seasonXp += req;
-  }
-
-  var bedRate = Math.max(0, +opts.bedXpHr || 0),
-    remNext = Math.max(0, nextTotal - inBar),
-    totalToTarget = normalXp + seasonXp;
-
-  return {
-    season: season,
-    cur: cur,
-    tgt: tgt,
-    levels: tgt - cur,
-    nextTotal: nextTotal,
-    inBar: Math.round(inBar),
-    remNext: Math.round(remNext),
-    normalXp: Math.round(normalXp),
-    seasonXp: Math.round(seasonXp),
-    totalToTarget: Math.round(totalToTarget),
-    hoursToNext: bedRate > 0 ? remNext / bedRate : null,
-    hoursToTarget: bedRate > 0 ? totalToTarget / bedRate : null,
-  };
 }

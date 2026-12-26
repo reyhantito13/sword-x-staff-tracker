@@ -30,6 +30,18 @@ var DEDIT = null;
 function seedDailyTasks() {
   S.dailyTasks = S.dailyTasks || [];
   S.dailyDone = S.dailyDone || {};
+  S.weeklyTasks = S.weeklyTasks || [];
+  S.weeklyDone = S.weeklyDone || {};
+  if (!S.seedW) {
+    S.seedW = 1;
+    [
+      { id: "wt_visit", name: "Weekly visit quota" },
+      { id: "wt_arena", name: "Weekly arena shop buy" },
+      { id: "wt_guild", name: "Weekly guild shop buy" },
+    ].forEach(function (t) {
+      S.weeklyTasks.push(t);
+    });
+  }
   if (S.seedD) return;
   S.seedD = 1;
   [
@@ -42,9 +54,14 @@ function seedDailyTasks() {
   });
 }
 seedDailyTasks();
-function dailyDoneMap(accId) {
-  var rec = (S.dailyDone || {})[accId];
-  return rec && rec.date === gd() && rec.done ? rec.done : {};
+// Monday (server day, 06:00 WIB) of the current week.
+function weekKey() {
+  var d = gd();
+  return addD(d, -((new Date(d + "T00:00:00Z").getUTCDay() + 6) % 7));
+}
+function dailyDoneMap(accId, weekly) {
+  var rec = ((weekly ? S.weeklyDone : S.dailyDone) || {})[accId];
+  return rec && rec.date === (weekly ? weekKey() : gd()) && rec.done ? rec.done : {};
 }
 function dailyTimeTag(timeStr, isDone) {
   var m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
@@ -74,29 +91,38 @@ function dailyTimeTag(timeStr, isDone) {
   }
   return ' <span class="tag live">' + label + " · " + TX("Aktif / lewat") + "</span>";
 }
-function dailyChecklistHtml(a) {
-  var tasks = S.dailyTasks || [],
-    doneMap = dailyDoneMap(a.id),
-    editing = DEDIT === a.id,
+// Open/closed state of All Accounts menus, kept across re-renders.
+var ALLOPEN = {};
+function allOpenAttr(key, byDefault) {
+  var k = ALLVIEW + ":" + key,
+    open = k in ALLOPEN ? ALLOPEN[k] : byDefault;
+  return ' data-all-open="' + esc(k) + '"' + (open ? " open" : "");
+}
+function dailyChecklistHtml(a, weekly) {
+  var tasks = (weekly ? S.weeklyTasks : S.dailyTasks) || [],
+    doneMap = dailyDoneMap(a.id, weekly),
+    key = (weekly ? "w:" : "") + a.id,
+    title = weekly ? "Weekly checklist" : "Daily checklist",
+    editing = DEDIT === key,
     doneN = tasks.filter(function (t) {
       return !!doneMap[t.id];
     }).length;
   if (!tasks.length && !editing) return "";
   var h =
-    '<details class="all-section daily-box"><summary>' +
-    TX("Daily checklist") +
+    '<details class="all-section daily-box"' + allOpenAttr((weekly ? "weekly:" : "daily:") + a.id, false) + "><summary>" +
+    TX(title) +
     " (" +
     doneN +
     "/" +
     tasks.length +
     ") · " +
-    TX("Reset 06:00 WIB") +
+    TX(weekly ? "Reset Senin 06:00 WIB" : "Reset 06:00 WIB") +
     '</summary><div class="daily-head"><button class="ib" data-a="editDaily" data-id="' +
-    a.id +
+    key +
     '" title="' +
-    TX(editing ? "Tutup" : "Atur daily checklist") +
+    TX(editing ? "Tutup" : "Atur " + title.toLowerCase()) +
     '" aria-label="' +
-    TX(editing ? "Tutup" : "Atur daily checklist") +
+    TX(editing ? "Tutup" : "Atur " + title.toLowerCase()) +
     '">' +
     (editing ? "✕" : "✎") +
     "</button></div>";
@@ -106,6 +132,7 @@ function dailyChecklistHtml(a) {
       return (
         '<div class="row"><label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer"><input type="checkbox" data-daily-done="' +
         esc(t.id) +
+        (weekly ? '" data-wk="1' : "") +
         '" data-ac="' +
         esc(a.id) +
         '"' +
@@ -132,13 +159,13 @@ function dailyChecklistHtml(a) {
   if (editing) {
     h +=
       '<div class="form" style="margin:6px 0 0"><input type="text" id="dt_name_' +
-      a.id +
+      key +
       '" placeholder="' +
-      TX("Tambah daily task") +
-      '"><input type="time" id="dt_time_' +
-      a.id +
+      TX(weekly ? "Tambah weekly task" : "Tambah daily task") +
+      '"><input type="' + (weekly ? "hidden" : "time") + '" id="dt_time_' +
+      key +
       '" style="width:120px"><button class="ib" data-a="addDaily" data-id="' +
-      a.id +
+      key +
       '" title="' +
       TX("Tambah") +
       '" aria-label="' +
@@ -288,7 +315,24 @@ function acc() {
 function L(a, d) {
   return (S.log[a] || {})[d] || {};
 }
+// A newly recorded level for today restarts the XP estimate from that level.
+function syncXpLevel(accId, day, lv) {
+  var a = findById(S.accounts, accId);
+  lv = Math.floor(+lv);
+  if (!a || !(lv >= 1) || day !== diff(a.created, gd()) + 1) return;
+  if (lv === +eff(accId, day, "lv")) return;
+  var st = xpState(a),
+    now = Date.now();
+  if (lv > xpMaxLevel(st) || lv === xpEstimatedState(st, now).lv) return;
+  st.curLv = lv;
+  st.xpPct = 0;
+  st.exactXp = 0;
+  st.customNextXp = 0;
+  if (!st.rateAt && st.updatedAt) st.rateAt = st.updatedAt;
+  st.updatedAt = now;
+}
 function setL(a, d, f, v) {
+  if (f === "lv") syncXpLevel(a, d, v);
   S.log[a] = S.log[a] || {};
   S.log[a][d] = S.log[a][d] || {};
   S.log[a][d][f] = v;
@@ -450,7 +494,7 @@ function fdateCustom(s) {
 }
 var TRENDM = "cp",
   TRENDSEASON = "all",
-  ALLVIEW = "compact",
+  ALLVIEW = "full",
   PROGVIEW = "table",
   PROGSORT = "asc",
   PROGFUTURE = false,
@@ -624,19 +668,6 @@ function xpState(a) {
   }
   return S.xp[a.id];
 }
-function xpCounterConfiguredXp(st) {
-  if (st.useExact) return Math.max(0, +st.exactXp || 0);
-  var nextXp = xpForLevel(st.curLv, +st.customNextXp || 0) || 0;
-  return Math.max(0, (+st.xpPct || 0) * 0.01 * nextXp);
-}
-function resetXpCounter(st, baseXp) {
-  st.counterBaseXp = baseXp == null ? xpCounterConfiguredXp(st) : Math.max(0, +baseXp || 0);
-  st.counterStartedAt = Date.now();
-}
-function xpCounterNow(st, now) {
-  var elapsedHours = Math.max(0, ((now == null ? Date.now() : now) - (+st.counterStartedAt || Date.now())) / 36e5);
-  return Math.max(0, (+st.counterBaseXp || 0) + elapsedHours * (+st.bedXpHr || 0));
-}
 function fmtHours(h) {
   if (h == null || !isFinite(h)) return "-";
   var totalMin = Math.max(0, Math.round(h * 60)),
@@ -649,63 +680,46 @@ function fmtHours(h) {
   parts.push(mins + " m");
   return parts.join(" ").replace(/\s+/g, " ").trim();
 }
-function xpEtaInfo(a, targetLv) {
-  var st = xpState(a);
-  if (!(st.bedXpHr > 0) || targetLv <= st.curLv) return null;
-  var res = calcXpPlan(Object.assign({}, st, { targetLv: targetLv }));
-  if (res.hoursToTarget == null) return null;
-  var days = Math.ceil(res.hoursToTarget / 24),
-    srvDay = diff(a.created, gd()) + 1;
-  return {
-    hours: res.hoursToTarget,
-    text: fmtHours(res.hoursToTarget),
-    day: srvDay + days,
-  };
+// rateAt = last time the user saved XP Counter (level sync must not reset it).
+function xpStaleDays(st, now) {
+  var at = +(st.rateAt || st.updatedAt) || 0;
+  if (!at || !(+st.bedXpHr > 0)) return 0;
+  var days = Math.floor((now - at) / 86400000);
+  return days >= 7 ? days : 0;
 }
-function xpUpcomingTargets(a) {
+function xpStaleHtml(st) {
+  var days = xpStaleDays(st, Date.now());
+  return days
+    ? '<p class="tag warn" style="flex-basis:100%">' + TX("Data XP Counter sudah lama. Cek Bed XP/jam lalu simpan.") + " (" + days + " " + TX("hari") + ")</p>"
+    : "";
+}
+// Next dungeon / job / rank breakpoints, estimated from level only.
+function xpBreakpointsHtml(a) {
   var st = xpState(a),
-    cur = st.curLv,
-    out = [];
-  S.plan
-    .filter(function (p) {
-      return p.type === "dungeon" && p.lv > cur;
+    rate = Math.max(0, +st.bedXpHr || 0),
+    max = xpMaxLevel(st),
+    timed = false;
+  var rows = xpUpcomingItems(st)
+    .filter(function (x) {
+      return x.category !== "Opened Area" && x.req != null;
     })
-    .sort(function (x, y) {
-      return x.lv - y.lv;
+    .map(function (x) {
+      var eta = "";
+      if (rate > 0 && x.req <= max) {
+        timed = true;
+        eta = ' <span class="tag warn">~' + esc(fmtHours(xpRemainingToLevel(st, x.req) / rate)) + "*</span>";
+      }
+      return '<div class="ms up ' + x.category.split(" ")[0].toLowerCase() + '"><span class="mu">' + TX(x.category) + "</span><b>" + esc(x.name) +
+        '</b> <span class="mu">' + TX("Level") + " " + x.req + "</span>" + eta + "</div>";
     })
-    .slice(0, 2)
-    .forEach(function (p) {
-      out.push({ kind: "dungeon", label: "Dungeon: " + p.name, lv: p.lv });
-    });
-  S.jobs
-    .filter(function (j) {
-      return j.lv > cur;
-    })
-    .sort(function (x, y) {
-      return x.lv - y.lv;
-    })
-    .slice(0, 2)
-    .forEach(function (j) {
-      out.push({ kind: "job", label: j.name, lv: j.lv });
-    });
-  return out.sort(function (x, y) {
-    return x.lv - y.lv;
-  });
-}
-function xpAccountEtaHtml(a) {
-  var st = xpState(a);
-  if (!(st.bedXpHr > 0)) return "";
-  var h = '<details class="zone-regions all-eta"' + (ALLVIEW === "full" ? " open" : "") +
-    '><summary>ETA · ' + TX("10 level berikutnya") + '</summary><div style="margin-top:6px">';
-  for (var i = 1; i <= 10; i++) {
-    var targetLv = st.curLv + i,
-      eta = xpEtaInfo(a, targetLv);
-    if (!eta) continue;
-    h += '<div class="ms"><span class="mu">ETA Lv ' + targetLv +
-      '</span> <span class="tag ' + (i === 1 ? "live" : "warn") + '">' +
-      esc(eta.text) + " · Day " + eta.day + "</span></div>";
-  }
-  return h + "</div></details>";
+    .join("");
+  if (!timed) return rows;
+  var savedAt = st.rateAt || st.updatedAt;
+  var updated = savedAt
+    ? new Date(+savedAt).toLocaleDateString(LANG === "id" ? "id-ID" : "en-US", { timeZone: "Asia/Jakarta", day: "2-digit", month: "short" })
+    : "-";
+  return rows + '<p class="mu" style="flex-basis:100%;margin:2px 0 0;font-size:13px">*' + TX("Estimasi. Perbarui XP Counter saat Bed XP/jam berubah.") + " " +
+    TX("Terakhir diperbarui") + ": " + esc(updated) + "</p>" + xpStaleHtml(st);
 }
 function primoDaysLeftDefault(a) {
   var td = diff(a.created, gd()) + 1,
@@ -1176,6 +1190,14 @@ function stageOpts(cl, sel) {
       );
     })
     .join("");
+}
+// Jobs opening on day d, plus (for today) earlier ones whose level is not reached yet.
+function jobsForDay(a, d) {
+  var today = diff(a.created, gd()) + 1,
+    lv = Math.max(+eff(a.id, d, "lv") || 0, +(((S.xp || {})[a.id] || {}).curLv) || 0);
+  return S.jobs.filter(function (j) {
+    return j.day === d || (d === today && j.day > 0 && j.day < d && +j.lv > lv);
+  });
 }
 function jobTarget(a, j) {
   var m = /^(\d+)/.exec(j.name),
@@ -2048,7 +2070,10 @@ function specProg() {
         var l = Math.floor(+v);
         if (!v.trim()) delete e.lv;
         else if (!l || l < 0) return "Isi level yang valid.";
-        else e.lv = l;
+        else {
+          syncXpLevel(r.acc, r.day, l);
+          e.lv = l;
+        }
       } else {
         if (v.trim()) e.note = v;
         else delete e.note;
@@ -3233,19 +3258,17 @@ function dayImportant(a, d) {
         esc(p.name) +
         "</b></div>";
     });
-  S.jobs.forEach(function (j) {
-    if (j.day === d) {
+  jobsForDay(a, d).forEach(function (j) {
       var jt = jobTarget(a, j);
       h +=
         '<div class="ms job"><span class="mu">Job change</span> <b>' +
         esc(j.name) +
         (jt ? " \u2192 " + esc(jt) : "") +
         '</b> <span class="mu">' +
-        TX("bisa dilakukan mulai hari ini") +
+        (j.day === d ? TX("bisa dilakukan mulai hari ini") : TX("sejak") + " Day " + j.day) +
         (j.lv ? TX(" \u00b7 butuh Lv ") + j.lv : TX(" \u00b7 syarat belum dipublikasikan")) +
         (j.req ? " \u00b7 " + esc(j.req) : "") +
         "</span></div>";
-    }
   });
   return h;
 }
@@ -3475,10 +3498,11 @@ function upCur(a, td, tdy) {
     cs = regionFor(a).filter(function (r) {
       return curVal(a.id, r) != null;
     });
-  if (!tdy && !up.length && !cs.length) return "";
-  var ur = up.length
-    ? '<details class="all-section"><summary>' + TX("Akan datang") +
-      '</summary><div class="upr">' +
+  var bp = xpBreakpointsHtml(a);
+  if (!tdy && !up.length && !cs.length && !bp) return "";
+  var ur = up.length || bp
+    ? '<div class="all-section"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Akan datang") +
+      '</div><div class="upr">' +
       up
         .map(function (x) {
           return (
@@ -3496,13 +3520,14 @@ function upCur(a, td, tdy) {
           );
         })
         .join("") +
-      "</div></details>"
+      bp +
+      "</div></div>"
     : "";
   var l2 = tdy
-    ? '<details class="all-section"><summary>' + TX("Hari ini") + '</summary><div class="a2l">' + tdy + "</div></details>"
+    ? '<div class="all-section" style="flex:1;min-width:0"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Hari ini") + '</div><div class="a2l">' + tdy + "</div></div>"
     : "";
   var r2 = cs.length
-    ? '<details class="all-section"><summary>Currency region</summary><div class="a2r' +
+    ? '<div class="all-section" style="flex:1;min-width:0"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">Currency region</div><div class="a2r' +
       (l2 ? "" : " full") +
       '"><div class="currency-list">' +
       cs
@@ -3510,7 +3535,7 @@ function upCur(a, td, tdy) {
           return '<div class="cr"><span>' + esc(r) + "</span><b>" + fmt(curVal(a.id, r)) + "</b></div>";
         })
         .join("") +
-      "</div></div></details>"
+      "</div></div></div>"
     : "";
   return (l2 || r2 ? '<div class="a2">' + l2 + r2 + "</div>" : "") + ur;
 }
@@ -4041,11 +4066,15 @@ var CLICK_ACTIONS = {
       toast(TX("Nama tidak boleh kosong."), 1);
       return false;
     }
+    if (d.id.indexOf("w:") === 0) {
+      S.weeklyTasks.push({ id: "wt_" + uid(), name: name });
+      return;
+    }
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
   },
   delDaily: function (d) {
-    removeById("dailyTasks", d.id);
+    removeById(d.id.indexOf("wt_") === 0 ? "weeklyTasks" : "dailyTasks", d.id);
   },
   editQ: function (d) {
     QEDIT = d.id;
@@ -4414,7 +4443,15 @@ var CLICK_ACTIONS = {
       exact = exactText === "" ? 0 : pn(exactText),
       bedText = val("xp_bed"),
       bed = bedText === "" ? 0 : pn(bedText),
-      req = xpForLevel(cur, +xs.customNextXp || 0);
+      req = 0;
+    // Untouched level/XP fields: save the live estimate so gained Bed XP is kept.
+    var live = xpFormState(xs);
+    if (xpFieldsUntouched(["xp_cur", "xp_pct", "xp_exact"])) {
+      cur = live.lv;
+      pct = live.req > 0 ? Math.min(100, (live.xp / live.req) * 100) : 0;
+      exact = Math.min(live.xp, live.req);
+    }
+    req = xpForLevel(cur, cur === +xs.curLv ? +xs.customNextXp || 0 : 0);
     ["xp_cur_err","xp_tgt_err","xp_pct_err","xp_exact_err","xp_bed_err"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.textContent = "";
@@ -4441,6 +4478,7 @@ var CLICK_ACTIONS = {
       ok = false;
     }
     if (!ok) return false;
+    if (cur !== +xs.curLv) xs.customNextXp = 0;
     xs.curLv = cur;
     xs.targetLv = target;
     xs.useExact = mode === "exact";
@@ -4448,13 +4486,12 @@ var CLICK_ACTIONS = {
     xs.exactXp = mode === "exact" ? exact : xs.exactXp;
     xs.bedXpHr = bed || 0;
     xs.updatedAt = Date.now();
+    xs.rateAt = xs.updatedAt;
     xs.charPts = Math.round(cur * 100 + (mode === "pct" ? pct : 0));
     toast(TX("XP Counter diperbarui"));
   },
   xpRefresh: function () {
-    var xs = xpState(acc());
-    xs.updatedAt = Date.now();
-    toast(TX("Data aktual digunakan"));
+    toast(TX("Estimasi diperbarui"));
   },
 };
 function runClickAction(d) {
@@ -4695,13 +4732,14 @@ document.addEventListener("change", function (ev) {
     if (t.checked) S.zoneOpened[S.sel][d.zoneOpen] = 1;
     else delete S.zoneOpened[S.sel][d.zoneOpen];
   } else if (d.dailyDone !== undefined) {
-    var today = gd();
-    S.dailyDone = S.dailyDone || {};
-    if (!S.dailyDone[d.ac] || S.dailyDone[d.ac].date !== today) {
-      S.dailyDone[d.ac] = { date: today, done: {} };
+    var today = d.wk ? weekKey() : gd(),
+      store = d.wk ? "weeklyDone" : "dailyDone";
+    S[store] = S[store] || {};
+    if (!S[store][d.ac] || S[store][d.ac].date !== today) {
+      S[store][d.ac] = { date: today, done: {} };
     }
-    if (t.checked) S.dailyDone[d.ac].done[d.dailyDone] = 1;
-    else delete S.dailyDone[d.ac].done[d.dailyDone];
+    if (t.checked) S[store][d.ac].done[d.dailyDone] = 1;
+    else delete S[store][d.ac].done[d.dailyDone];
   } else if (d.todo) {
     (S.todo || []).forEach(function (x) {
       if (x.id === d.todo) x.done = t.checked;
@@ -4766,16 +4804,16 @@ document.addEventListener("keydown", function (ev) {
   t.click();
 });
 setInterval(tick, 30000);
-setInterval(function () {
-  if (S.tab === "xp") render();
-}, 60000);
+setInterval(xpTick, 60000);
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden && S.tab === "xp") render();
+  if (!document.hidden) xpTick();
 });
 document.addEventListener("toggle", function (ev) {
   var target = ev.target,
     id = target && target.dataset ? target.dataset.progSeason : null;
   if (id) PROGSEASONCOLLAPSED[id] = !target.open;
+  var allKey = target && target.dataset ? target.dataset.allOpen : null;
+  if (allKey) ALLOPEN[allKey] = target.open;
   if (target && target.classList && target.classList.contains("prog-upcoming")) {
     PROGSEASONCOLLAPSED.upcomingEvents = !target.open;
   }

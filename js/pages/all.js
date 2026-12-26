@@ -7,11 +7,7 @@ function vAll() {
       TX("Ketuk ✎ untuk memperbarui CP, level, Dawnium, dan currency region. Nilai awal diambil dari data terakhir.") +
       '</p><div class="form" style="align-items:center"><label class="fl"><span>' +
       TX("Tampilan semua akun") +
-      '</span><select id="allView"><option value="compact"' +
-      (ALLVIEW === "compact" ? " selected" : "") +
-      ">" +
-      TX("Ringkas") +
-      '</option><option value="full"' +
+      '</span><select id="allView"><option value="full"' +
       (ALLVIEW === "full" ? " selected" : "") +
       ">" +
       TX("Lengkap") +
@@ -99,7 +95,7 @@ function vAll() {
           '</b><span class="mu">Dawnium</span></div></div>';
       var rd = ready(a, td),
         tdy = "";
-      if (ALLVIEW !== "minimal") h += rd + xpAccountEtaHtml(a);
+      if (ALLVIEW !== "minimal") h += rd;
       var op = S.plan
         .filter(function (p) {
           return (
@@ -112,11 +108,10 @@ function vAll() {
         .map(function (p) {
           return { t: p.type, l: TY[p.type] || "", n: p.name };
         });
-      S.jobs.forEach(function (j) {
-        if (j.day === td) {
-          var jt = jobTarget(a, j);
-          op.push({ t: "job", l: "Job change", n: j.name + (jt ? " → " + jt : "") });
-        }
+      jobsForDay(a, td).forEach(function (j) {
+        var jt = jobTarget(a, j),
+          since = j.day < td ? " (Lv " + j.lv + ", " + TX("sejak") + " Day " + j.day + ")" : "";
+        op.push({ t: "job", l: "Job change", n: j.name + (jt ? " → " + jt : "") + since });
       });
       op.forEach(function (x) {
         tdy +=
@@ -160,9 +155,7 @@ function vAll() {
       if (ALLVIEW === "full") {
         h += ed ? tdy : upCur(a, td, tdy);
         h += stamHtml(td);
-        h += dailyChecklistHtml(a);
-      } else if (ALLVIEW === "compact") {
-        h += ed ? tdy : upCur(a, td, tdy);
+        h += dailyChecklistHtml(a) + dailyChecklistHtml(a, true);
       }
     }
     h += "</div>";

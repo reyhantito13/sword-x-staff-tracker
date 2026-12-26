@@ -18,6 +18,8 @@ sxs-*.txt
 .freebuff/
 .cloud-attachments/
 /docs
+!/docs/
+!/docs/FEATURE_CATALOG.md
 docs/CLOUDFLARE_MIGRATION.md
 docs/project-notes.md
 .DS_Store

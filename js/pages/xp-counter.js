@@ -56,6 +56,26 @@ function xpArrival(hours) {
     minute: "2-digit",
   }) + " WIB";
 }
+function xpFormState(st) {
+  var est = xpEstimatedState(st, Date.now()),
+    req = xpForLevel(est.lv, est.lv === +st.curLv ? +st.customNextXp || 0 : 0);
+  return { lv: est.lv, xp: est.xp, req: req, pct: req > 0 ? +Math.min(100, (est.xp / req) * 100).toFixed(2) : 0 };
+}
+function xpFieldsUntouched(ids) {
+  return ids.every(function (id) {
+    var e = document.getElementById(id);
+    return !!e && e.value === e.defaultValue;
+  });
+}
+// Periodic refresh that never overwrites what the user is typing.
+function xpTick() {
+  if (S.tab !== "xp") return;
+  var f = document.activeElement,
+    busy = f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName);
+  if (!busy && xpFieldsUntouched(["xp_cur", "xp_tgt", "xp_pct", "xp_exact", "xp_bed"])) return render();
+  var res = document.getElementById("xp_res");
+  if (res) res.innerHTML = xpStaleHtml(xpState(acc())) + xpSummaryHtml(acc(), xpState(acc()));
+}
 function xpTargetPlan(st) {
   var est = xpEstimatedState(st, Date.now()),
     plan = xpPlanForEstimated(st, est),
@@ -86,6 +106,11 @@ function xpUpcomingItems(st) {
     var level = +z.level || (z.unlock && z.unlock.level_gate) || null,
       rankText = z.unlock && z.unlock.rank,
       unlockText = z.unlock_raw || z.unlock || "";
+    var rm = (z.type === "Rank Gate" || z.gate_type === "Rank Gate") && String(unlockText).match(/^(.*?)\s*\(level\s*(\d+)\)/i);
+    if (rm) {
+      if (+rm[2] > cur) out.push({ category: "Rank Ascension", name: rm[1], req: +rm[2], rank: rm[1], source: z });
+      return;
+    }
     if (!level && !rankText) {
       var lm = String(unlockText).match(/level\s*(\d+)/i);
       level = lm ? +lm[1] : null;
@@ -112,7 +137,7 @@ function xpRemainingToLevel(st, target) {
     estXp = result.est.xp,
     remaining = 0;
   if (target <= estLv) return 0;
-  remaining = Math.max(0, xpForLevel(estLv, 0) - estXp);
+  remaining = Math.max(0, xpForLevel(estLv, estLv === +st.curLv ? +st.customNextXp || 0 : 0) - estXp);
   for (var lv = estLv + 1; lv < target; lv++) remaining += xpForLevel(lv, 0);
   return remaining;
 }
@@ -142,17 +167,18 @@ function vXp() {
     max = xpMaxLevel(st),
     filter = S.xpCategory || "All",
     items = xpUpcomingItems(st).filter(function (item) { return filter === "All" || item.category === filter; }),
+    live = xpFormState(st),
     modePct = !st.useExact;
   return '<section class="xp-form-card box"><div class="xp-form-grid">' +
-    '<label class="fl"><span>' + TX("Current Level") + '</span><input id="xp_cur" type="number" min="1" max="' + max + '" value="' + esc(st.curLv) + '"><small id="xp_cur_err" class="xp-error"></small></label>' +
+    '<label class="fl"><span>' + TX("Current Level") + '</span><input id="xp_cur" type="number" min="1" max="' + max + '" value="' + esc(live.lv) + '"><small id="xp_cur_err" class="xp-error"></small></label>' +
     '<label class="fl"><span>' + TX("Target Level") + '</span><input id="xp_tgt" type="number" min="2" max="' + max + '" value="' + esc(st.targetLv) + '"><small id="xp_tgt_err" class="xp-error"></small></label>' +
     '<div class="xp-current-xp"><div class="xp-segment" role="group" aria-label="' + TX("XP saat ini") + '">' +
     '<button type="button" class="' + (modePct ? "on" : "") + '" data-xp-mode="pct">XP bar %</button><button type="button" class="' + (!modePct ? "on" : "") + '" data-xp-mode="exact">Exact XP</button></div>' +
-    '<label class="fl" id="xp_pct_wrap" style="' + (st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_pct" type="number" min="0" max="100" value="' + esc(st.xpPct) + '"><small id="xp_pct_err" class="xp-error"></small></label>' +
-    '<label class="fl" id="xp_exact_wrap" style="' + (!st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_exact" type="number" min="0" value="' + esc(st.exactXp) + '"><small id="xp_exact_err" class="xp-error"></small></label></div>' +
+    '<label class="fl" id="xp_pct_wrap" style="' + (st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_pct" type="number" min="0" max="100" value="' + esc(live.pct) + '"><small id="xp_pct_err" class="xp-error"></small></label>' +
+    '<label class="fl" id="xp_exact_wrap" style="' + (!st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_exact" type="number" min="0" value="' + esc(Math.round(live.xp)) + '"><small id="xp_exact_err" class="xp-error"></small></label></div>' +
     '<label class="fl"><span>Bed XP / ' + TX("jam") + '</span><input id="xp_bed" value="' + esc(fmtIn(st.bedXpHr || "")) + '" inputmode="decimal"><small id="xp_bed_err" class="xp-error"></small></label>' +
     '<button class="btn xp-save" data-a="xpSave">' + TX("Save & update") + "</button></div></section>" +
-    '<section id="xp_res" class="xp-output">' + xpSummaryHtml(a, st) + "</section>" +
+    '<section id="xp_res" class="xp-output">' + xpStaleHtml(st) + xpSummaryHtml(a, st) + "</section>" +
     '<section class="xp-upcoming box"><div class="xp-upcoming-head"><h3>' + TX("Upcoming Targets") + '</h3><select id="xpCategory">' +
     ["All", "Dungeon", "Job", "Rank Ascension", "Opened Area"].map(function (c) {
       return '<option value="' + esc(c) + '"' + (filter === c ? " selected" : "") + ">" + TX(c) + "</option>";

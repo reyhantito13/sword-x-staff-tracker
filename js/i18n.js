@@ -534,7 +534,14 @@ var EN = {
   "Season recap": "Season recap",
   "Dawnium used dihitung dari penurunan saldo Dawnium antar catatan harian dalam season. Angka dapat tidak akurat jika refill, reward, atau Dawnium yang digunakan dan didapat dicatat pada periode yang sama.":
     "Dawnium used is estimated from decreases in recorded Dawnium balance between days in the season. It may be inaccurate if refills, rewards, or Dawnium spent and received are recorded in the same period.",
-  "10 level berikutnya": "Next 10 levels",
+  "Estimasi. Perbarui XP Counter saat Bed XP/jam berubah.": "Estimate. Update XP Counter when your Bed XP/hour changes.",
+  "Terakhir diperbarui": "Last updated",
+  "Estimasi diperbarui": "Estimate updated",
+  "Reset Senin 06:00 WIB": "Resets Monday 06:00 WIB",
+  "Atur weekly checklist": "Edit weekly checklist",
+  "Tambah weekly task": "Add weekly task",
+  "sejak": "since",
+  "Data XP Counter sudah lama. Cek Bed XP/jam lalu simpan.": "XP Counter data is old. Check your Bed XP/hour, then save.",
   "Base Level & CP saat awal season": "Base Level & CP at season start",
   "Final Level": "Final Level",
   "Base Level & CP adalah nilai karakter saat season baru dimulai, digunakan sebagai titik awal progression setelah reset. Seasonal power dimulai dari Season 1, jadi field ini tersedia mulai Season 2.":
