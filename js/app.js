@@ -140,6 +140,55 @@ function guildToolHtml(a) {
   return html + '<div class="row">' + input("d", TX("hari"), d, 7) + input("h", TX("jam"), h, 23) + input("m", TX("menit"), m, 59) +
     '<button class="ib" data-a="gtSave" data-id="' + id + '">✓</button></div>';
 }
+// Today's daily tasks for every account in one table.
+var OVDONE_OPEN = false;
+function dailyOverviewHtml() {
+  var day = new Date(gd() + "T00:00:00Z").getUTCDay(),
+    tasks = (S.dailyTasks || []).filter(function (t) {
+      return !t.days || t.days.indexOf(day) >= 0;
+    }),
+    accounts = S.accounts.filter(function (a) {
+      return diff(a.created, gd()) + 1 >= 1;
+    });
+  if (!tasks.length || !accounts.length) return "";
+  var maps = accounts.map(function (a) {
+      return dailyDoneMap(a.id);
+    }),
+    counts = maps.map(function (m) {
+      return tasks.filter(function (t) {
+        return !!m[t.id];
+      }).length;
+    }),
+    allDone = counts.every(function (c) {
+      return c === tasks.length;
+    }),
+    hidden = allDone ? !OVDONE_OPEN : !!S.ovHidden,
+    tip = TX(hidden ? "Tampilkan detail" : "Sembunyikan detail"),
+    html =
+      '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><b>' +
+      TX(allDone ? "Daily semua akun selesai ✓" : "Daily hari ini") +
+      '</b><button class="ib" data-a="toggleOverview" data-done="' + (allDone ? 1 : 0) + '" title="' + tip + '" aria-label="' + tip +
+      '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button></div>";
+  if (hidden) return html + "</div>";
+  var first = "position:sticky;left:0;background:var(--surface);text-align:left;padding:4px 8px 4px 0;min-width:130px",
+    cell = "text-align:center;padding:4px 8px;white-space:nowrap";
+  html += '<div id="ov_scroll" style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr><th style="' + first + '"></th>' +
+    accounts.map(function (a) {
+      return '<th style="' + cell + '">' + esc(a.name) + "</th>";
+    }).join("") + "</tr></thead><tbody>";
+  html += tasks.map(function (t) {
+    return '<tr><th scope="row" style="' + first + ';font-weight:400">' + esc(TX(t.name)) + "</th>" +
+      accounts.map(function (a, i) {
+        return '<td style="' + cell + '"><label style="display:block;padding:4px"><input type="checkbox" data-daily-done="' + esc(t.id) +
+          '" data-ac="' + esc(a.id) + '" aria-label="' + esc(a.name + " - " + TX(t.name)) + '"' + (maps[i][t.id] ? " checked" : "") + "></label></td>";
+      }).join("") + "</tr>";
+  }).join("");
+  html += '<tr><th scope="row" class="mu" style="' + first + '">' + TX("Selesai") + "</th>" +
+    counts.map(function (c) {
+      return '<td class="mu" style="' + cell + '">' + c + "/" + tasks.length + "</td>";
+    }).join("") + "</tr>";
+  return html + "</tbody></table></div></div>";
+}
 function dailyChecklistHtml(a, weekly) {
   var day = new Date(gd() + "T00:00:00Z").getUTCDay(),
     tasks = ((weekly ? S.weeklyTasks : S.dailyTasks) || []).filter(function (t) {
@@ -4166,6 +4215,10 @@ var CLICK_ACTIONS = {
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
   },
+  toggleOverview: function (d) {
+    if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
+    else S.ovHidden = !S.ovHidden;
+  },
   toggleAcc: function (d) {
     S.allHidden = S.allHidden || {};
     if (S.allHidden[d.id]) delete S.allHidden[d.id];
@@ -4868,7 +4921,12 @@ document.addEventListener("change", function (ev) {
     });
   } else return;
   save();
+  // Keep the overview table's sideways position across the re-render.
+  var ov = document.getElementById("ov_scroll"),
+    ovLeft = ov ? ov.scrollLeft : 0;
   render();
+  ov = document.getElementById("ov_scroll");
+  if (ov) ov.scrollLeft = ovLeft;
 });
 document.addEventListener("input", function (ev) {
   if (S.tab === "xp" && (ev.target.id === "xp_pct" || ev.target.id === "xp_exact" || ev.target.id === "xp_cur")) {
