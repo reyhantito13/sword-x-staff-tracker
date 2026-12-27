@@ -25,8 +25,20 @@ function def() {
   logs[accountId] = demoLog;
   cval[accountId] = DEMO_ACCOUNT_DATA.currency;
   zoneOpened[accountId] = openedZones;
+  var two = DEMO_ACCOUNT_2,
+    log2 = {},
+    zones2 = {};
+  two.records.forEach(function (r, i) {
+    log2[i + 1] = { cp: r[0], lv: r[1], dw: r[2] };
+  });
+  two.openedZones.forEach(function (id) {
+    zones2[id] = 1;
+  });
+  logs[two.account.id] = log2;
+  cval[two.account.id] = JSON.parse(JSON.stringify(two.currency));
+  zoneOpened[two.account.id] = zones2;
   return {
-    accounts: [{ id: accountId, name: TX("Akun Demo"), server: TX("Server Demo"), created: created, start: created, path: DEMO_ACCOUNT_DATA.path, stage: DEMO_ACCOUNT_DATA.stage, job: DEMO_ACCOUNT_DATA.job }],
+    accounts: [{ id: accountId, name: "Han", server: "", created: created, start: created, path: DEMO_ACCOUNT_DATA.path, stage: DEMO_ACCOUNT_DATA.stage, job: DEMO_ACCOUNT_DATA.job }, JSON.parse(JSON.stringify(two.account))],
     plan: [
       { id: "p1", day: 1, type: "region", name: "Verdantglade" },
       { id: "p2", day: 1, type: "dungeon", name: "Auroradrasil", tiers: [["Normal", 0], ["Hard", 36000]] },
@@ -64,6 +76,10 @@ if (!S || !S.accounts) {
 }
 
 function migrate() {
+  (S.accounts || []).forEach(function (a) {
+    if (a.id === "demo" && (a.name === "Demo Account" || a.name === "Akun Demo")) a.name = "Han";
+    if (a.id === "demo" && (a.server === "Demo Server" || a.server === "Server Demo")) a.server = "";
+  });
   S.seasonStarts = S.seasonStarts || {};
   S.guildClash = S.guildClash && typeof S.guildClash === "object" ? S.guildClash : JSON.parse(JSON.stringify(GUILD_CLASH_DEFAULT));
   S.guildClash.weekdays = GUILD_CLASH_DEFAULT.weekdays.slice();

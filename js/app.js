@@ -1853,6 +1853,22 @@ function accOpts() {
 function validDate(v) {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !isNaN(Date.parse(v));
 }
+// Only untouched demo profiles: a renamed one may hold the user's own data.
+function demoAccounts() {
+  return S.accounts.filter(function (a) {
+    return (a.id === "demo" && a.name === "Han") || (a.id === "demo2" && a.name === "CrazyRice");
+  });
+}
+var DEMODEL = false;
+function demoBannerHtml() {
+  var demos = demoAccounts();
+  if (!demos.length) return "";
+  var names = demos.map(function (a) {
+    return esc(a.name);
+  }).join(", ");
+  return '<div style="text-align:right;margin-bottom:8px"><button class="btn o" data-a="delDemo" style="padding:1px 8px">' +
+    (DEMODEL ? TX("Yakin hapus?") : TX("Hapus") + " " + names) + "</button></div>";
+}
 function delAccount(id) {
   S.accounts = S.accounts.filter(function (x) {
     return x.id !== id;
@@ -3902,7 +3918,8 @@ document.addEventListener("click", function (ev) {
       d.a === "impIdeal" ||
       (d.a === "saveAcc" && confirmMessage(d)) ||
       (d.a === "saveQuick" && confirmMessage(d)) ||
-      (d.a === "delAcc" && DELC === d.id)
+      (d.a === "delAcc" && DELC === d.id) ||
+      (d.a === "delDemo" && DEMODEL)
         ? JSON.stringify(S)
         : null;
   if (runClickAction(d) === false) return;
@@ -4214,6 +4231,21 @@ var CLICK_ACTIONS = {
     }
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
+  },
+  delDemo: function () {
+    var demos = demoAccounts();
+    if (demos.length >= S.accounts.length) {
+      toast(TX("Tambahkan akun sendiri dulu."), 1);
+      return false;
+    }
+    if (!DEMODEL) {
+      DEMODEL = true;
+      return true;
+    }
+    demos.forEach(function (a) {
+      delAccount(a.id);
+    });
+    DEMODEL = false;
   },
   toggleOverview: function (d) {
     if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;

@@ -121,3 +121,12 @@ var DEMO_ACCOUNT_DATA = {
     "reed_plain_switch_108",
   ],
 };
+
+/* Second demo profile. */
+var DEMO_ACCOUNT_2 = {
+  account: { id: "demo2", name: "CrazyRice", server: "Crowcry Plain", created: "2026-11-30", start: "2026-11-30", job: "Mage (Sorcerer Path)", path: "sorcerer", stage: 1, sv: 2 },
+  currency: { Verdantglade: 986, "Cinder Ridge": 434, Aqualis: 248 },
+  // [cp, level, dawnium] from Day 1
+  records: [[36600,29,4460], [59800,37,1840], [71100,40,2040], [121000,46,1370], [168000,50,3140], [180000,53,3140], [215000,57,3140], [240000,60,3140], [260000,64,3140], [280000,67,3140], [311000,70,3140], [389000,72,888], [432000,75,995], [447000,76,1320], [474000,78,3090], [551000,80,5240], [655000,82,6220], [694000,85,7080], [710000,87,7040], [783000,89,2420], [964000,91,3450], [1010000,93,3110], [1040000,95,3360], [1040000,98,3360], [1150000,99,2190], [1220000,101,1420], [1360000,102,2340], [1400000,103,1990]],
+  openedZones: ["monolith_ruins_v_withering_potion_22", "vine_peninsula_withering_potion_22", "sunken_forest_withering_potion_32", "hideout_magic_drill_22", "rabbit_vault_gateway_key", "gorge_depths_gateway_key_26", "owl_vault_gateway_key_30", "damp_woods_power_gate", "bubble_lake_power_gate_20", "windless_cliff_power_gate_26", "lost_prairie_power_gate_34", "zephyr_vale_wind_gate", "damp_coast_water_gate_26", "dark_woods_darkness_gate_26", "light_woods_light_gate_36", "verdantglade_vi_rank_gate", "verdantglade_xii_rank_gate_26", "vine_corner_withering_potion_60", "vulture_cliff_withering_potion_64", "boulder_peninsula_magic_drill_56", "volcano_rift_magic_drill_62", "wild_vale_magic_drill_66", "nimbus_isle_water_mine_38", "blissisle_water_mine_66", "sunset_isle_water_mine_60", "vale_trove_gateway_key_56", "seaway_power_gate_36", "lost_vale_power_gate_42", "crate_hill_power_gate_52", "desert_oasis_power_gate_60", "enigma_gorge_power_gate_54", "sunset_wilderness_power_gate_66", "searing_cliff_fire_gate_40", "lumiriver_light_gate_50", "stormcliff_wind_gate_56", "shadow_gorge_darkness_gate_66", "ocean_cliff_water_gate_38", "cinder_ridge_vii_rank_gate_50", "mount_chestnut_level_gate_44", "mount_chestnut_level_gate_44__2", "cinder_ridge_xiii_rank_gate_60", "cliff_trove_switch_46", "riskland_trove_switch_48", "key_vault_iv_gateway_key_86", "lava_trove_gateway_key_62", "key_vault_iii_gateway_key_82"],
+};
