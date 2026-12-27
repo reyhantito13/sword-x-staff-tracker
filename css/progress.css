@@ -11,7 +11,8 @@
   margin:8px 0;
 }
 .prog-summary .st { padding:10px 12px; }
-.prog-change { display:block; color:var(--text-muted); font-size:12px; }
+.prog-change { display:inline-block; margin-left:6px; color:var(--text-muted); font-size:12px; }
+.prog-change.gain { color:var(--ok); }
 .prog-info { display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 12px; color:var(--text-muted); font-size:13px; }
 .prog-toolbar { align-items:center; flex-wrap:wrap; }
 .prog-view-switch { display:flex; gap:4px; }

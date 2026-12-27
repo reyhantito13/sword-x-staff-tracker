@@ -367,7 +367,7 @@ function vProg() {
     nx = (S.plan||[]).filter(function(p){ return p.type==="region" && p.day>td; }).sort(function(x,y){return x.day-y.day;})[0],
     nj = (S.jobs||[]).filter(function(j){return j.day>td;}).sort(function(x,y){return x.day-y.day;})[0],
     cs = (S.plan||[]).filter(function(p){return p.type==="season" && p.day<=td && (p.end>=p.day?td<=p.end:td===p.day);})[0],
-    change = function(v){ return v==null?"":' <small class="prog-change">'+(v>0?"+":"")+ (typeof v==="number" ? fmt(v) : v)+"</small>"; };
+    change = function(v){ return v==null?"":' <small class="prog-change'+(v>0?" gain":"")+'">'+(v>0?"+":"")+ (typeof v==="number" ? fmt(v) : v)+"</small>"; };
   var h='<div class="prog-summary"><div class="st"><b>'+ (td<1?"-":td)+'</b><span class="mu">'+TX("Hari server")+'</span></div>'+
     '<div class="st"><b>'+ (lv==null?"":esc(lv))+change(lv7)+'</b><span class="mu">'+TX("Level")+'</span></div>'+
     '<div class="st"><b>'+ (cp==null?"":esc(fmt(cp)))+change(cp7)+'</b><span class="mu">CP</span></div>'+
