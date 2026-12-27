@@ -23,7 +23,7 @@ function vAll() {
       ' <button class="btn o" data-a="gotoset" style="padding:1px 8px">' +
       TX("Buat backup") +
       "</button></div></div>";
-  h += demoBannerHtml() + dailyOverviewHtml();
+  h += dailyOverviewHtml();
   S.accounts.forEach(function (a) {
     var td = diff(a.created, today) + 1,
       l = L(a.id, td),
