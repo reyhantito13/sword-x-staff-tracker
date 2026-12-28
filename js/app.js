@@ -454,6 +454,7 @@ function tabs() {
     ["all", TX("Semua akun")],
     ["prog", TX("Progres")],
     ["xp", "XP Counter"],
+    ["gth", "GTH Planner"],
     ["cal", TX("Kalender")],
     ["todo", TX("Area Dibuka")],
     ["codes", "Gift Code"],
@@ -3773,6 +3774,7 @@ function render() {
     all: "All accounts",
     prog: "Progress",
     xp: "XP Counter",
+    gth: "GTH Planner",
     cal: "Calendar",
     todo: "Opened Areas",
     codes: "Gift Code",
@@ -3790,6 +3792,7 @@ function render() {
       setup: vSetup,
       prog: vProg,
       xp: vXp,
+      gth: vGth,
       todo: vTodo,
       codes: vCodes,
       plan: vPlan,
@@ -4214,6 +4217,28 @@ var CLICK_ACTIONS = {
     }
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
+  },
+  gthSave: function () {
+    var raw = val("gth_energy"),
+      a = acc();
+    if (raw === "" || !(+raw >= 0)) return false;
+    var k = gthState(a).k,
+      take = ((S.gth || {})[a.id] || {}).take || {};
+    // The new number already reflects anything taken this week.
+    delete take[k];
+    S.gth = S.gth || {};
+    S.gth[a.id] = { v: Math.floor(+raw), k: k, take: take };
+    toast(TX("Tersimpan"));
+  },
+  gthTake: function (d) {
+    var rec = (S.gth || {})[acc().id];
+    if (!rec) {
+      toast(TX("Isi energy dulu."), 1);
+      return false;
+    }
+    rec.take = rec.take || {};
+    if (rec.take[d.week]) delete rec.take[d.week];
+    else rec.take[d.week] = 1;
   },
   toggleOverview: function (d) {
     if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
