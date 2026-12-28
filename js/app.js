@@ -4240,6 +4240,13 @@ var CLICK_ACTIONS = {
     if (rec.take[d.week]) delete rec.take[d.week];
     else rec.take[d.week] = 1;
   },
+  gthGot: function (d) {
+    var id = acc().id,
+      was = gthGot(id, d.week);
+    S.gthGot = S.gthGot || {};
+    S.gthGot[id] = S.gthGot[id] || {};
+    S.gthGot[id][d.week] = was ? 0 : 1;
+  },
   toggleOverview: function (d) {
     if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
     else S.ovHidden = !S.ovHidden;
