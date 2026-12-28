@@ -283,7 +283,8 @@ function vSet() {
     TX("Muat kategori") +
     '</button><button class="btn o" data-a="bkcat">' +
     TX("Salin backup") +
-    "</button></div></details>"
+    "</button></div></details>" +
+    (typeof SxsSync !== "undefined" ? SxsSync.panel() : "")
   );
 }
 /* --- dialogs --- */

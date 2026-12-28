@@ -182,7 +182,7 @@ async function handlePrivateSync(env, request, syncId) {
     if (!body || !body.payload || typeof body.payload !== "object") {
       return jsonResponse({ error: "Invalid payload" }, 400);
     }
-    if (existing && body.expectedUpdatedAt != null && existing.updated_at > body.expectedUpdatedAt && !body.force) {
+    if (existing && !body.force && (body.expectedUpdatedAt == null || existing.updated_at > body.expectedUpdatedAt)) {
       return jsonResponse(
         { error: "Conflict", serverUpdatedAt: existing.updated_at, payload: JSON.parse(existing.payload_json) },
         409,

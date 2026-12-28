@@ -4253,6 +4253,23 @@ var CLICK_ACTIONS = {
     S.gthGot[id] = S.gthGot[id] || {};
     S.gthGot[id][d.week] = was ? 0 : 1;
   },
+  syncUp: function () {
+    if (SxsSync.readForm()) SxsSync.pushPrivate(false, true);
+    return false;
+  },
+  syncDown: function () {
+    if (SxsSync.readForm()) SxsSync.pullPrivate(true);
+    return false;
+  },
+  syncForce: function () {
+    if (SxsSync.readForm()) SxsSync.pushPrivate(true, true);
+    return false;
+  },
+  syncOff: function () {
+    SxsSync.saveCfg({});
+    toast(TX("Sinkronisasi diputus"));
+    return true;
+  },
   toggleOverview: function (d) {
     if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
     else S.ovHidden = !S.ovHidden;

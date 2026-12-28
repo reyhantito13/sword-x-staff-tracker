@@ -18,9 +18,17 @@ var SxsSync = (function () {
   }
 
   function baseUrl() {
-    return String(SYNC_API_URL || "")
+    return String(loadCfg().url || SYNC_API_URL || "")
       .trim()
       .replace(/\/+$/, "");
+  }
+
+  // Fingerprint of the account data, so tab changes alone never count as edits.
+  function dataHash() {
+    var s = JSON.stringify(backupObj()),
+      h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h + ":" + s.length;
   }
 
   function mergePublicData(pub) {
@@ -31,8 +39,8 @@ var SxsSync = (function () {
       S.seedE = 1;
     }
     if (Array.isArray(pub.jobs) && pub.jobs.length) S.jobs = pub.jobs;
-    if (pub.tips && typeof pub.tips === "object") S.tips = pub.tips;
-    if (Array.isArray(pub.codes)) {
+    if (pub.tips && typeof pub.tips === "object" && Object.keys(pub.tips).length) S.tips = pub.tips;
+    if (Array.isArray(pub.codes) && pub.codes.length) {
       var prevRed = {};
       (S.codes || []).forEach(function (c) {
         if (c.red) prevRed[c.code.toLowerCase()] = c.red;
@@ -91,6 +99,7 @@ var SxsSync = (function () {
       if (manual) toast(TX("Lengkapi URL API, Sync ID, dan PIN dulu."), 1);
       return Promise.resolve(false);
     }
+    var sentHash = dataHash();
     return fetch(url + "/api/sync/" + encodeURIComponent(cfg.syncId), {
       method: "PUT",
       headers: {
@@ -105,6 +114,8 @@ var SxsSync = (function () {
     })
       .then(function (res) {
         if (res.status === 409) {
+          cfg.conflict = true;
+          saveCfg(cfg);
           if (manual) toast(TX("Konflik: data di cloud lebih baru. Unduh dari cloud dulu."), 1);
           return false;
         }
@@ -112,7 +123,9 @@ var SxsSync = (function () {
         return res.json().then(function (data) {
           cfg.serverUpdatedAt = data.updatedAt;
           cfg.lastPrivateSync = Date.now();
-          cfg.dirty = false;
+          cfg.hash = sentHash;
+          cfg.dirty = dataHash() !== sentHash;
+          cfg.conflict = false;
           saveCfg(cfg);
           if (manual) {
             toast(TX("Data akun diunggah ke cloud"));
@@ -144,14 +157,21 @@ var SxsSync = (function () {
         }
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.json().then(function (data) {
+          if (!manual) {
+            // Automatic pull: only newer cloud data, never over unsent edits.
+            var now = loadCfg();
+            if (now.dirty || !(data.updatedAt > now.serverUpdatedAt)) return false;
+          }
           UNSNAP = JSON.stringify(S);
           importAny(data.payload);
           cfg.serverUpdatedAt = data.updatedAt;
           cfg.lastPrivateSync = Date.now();
           cfg.dirty = false;
-          saveCfg(cfg);
+          cfg.conflict = false;
           setPend(TX("Data akun dipulihkan dari cloud"));
           save(true);
+          cfg.hash = dataHash();
+          saveCfg(cfg);
           render();
           return true;
         });
@@ -165,6 +185,8 @@ var SxsSync = (function () {
   function markDirty() {
     var cfg = loadCfg();
     if (!baseUrl(cfg) || !cfg.syncId || !cfg.pin) return;
+    // No automatic upload until this device has uploaded or downloaded once.
+    if (!cfg.serverUpdatedAt || cfg.hash === dataHash()) return;
     cfg.dirty = true;
     saveCfg(cfg);
     clearTimeout(pushTimer);
@@ -174,20 +196,64 @@ var SxsSync = (function () {
     }, 2000);
   }
 
-  function init() {
+  // Send unsent edits, otherwise fetch newer cloud data.
+  function refresh() {
     var cfg = loadCfg();
-    if (!baseUrl(cfg)) return;
+    if (!baseUrl() || !cfg.syncId || !cfg.pin || !cfg.serverUpdatedAt) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    if (cfg.dirty) pushPrivate(false, false);
+    else pullPrivate(false);
+  }
+
+  function init() {
+    if (!baseUrl()) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
     syncPublic(false);
-    if (cfg.syncId && cfg.pin && cfg.dirty) pushPrivate(false, false);
+    refresh();
   }
 
   if (typeof window !== "undefined" && window.addEventListener) {
     window.addEventListener("online", function () {
-      var cfg = loadCfg();
-      if (cfg.dirty) pushPrivate(false, false);
+      refresh();
       syncPublic(false);
     });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && !DEDIT && !QEDIT) refresh();
+    });
+  }
+
+  function panel() {
+    var cfg = loadCfg();
+    function field(id, label, type, value) {
+      return '<label class="mu" for="' + id + '">' + label + '</label><input type="' + type + '" id="' + id + '" value="' + esc(value || "") + '" autocomplete="off">';
+    }
+    function button(action, label) {
+      return '<button class="btn o" data-a="' + action + '">' + label + "</button>";
+    }
+    var status = cfg.conflict
+      ? TX("Konflik: data di cloud lebih baru. Unduh dari cloud dulu.")
+      : cfg.lastPrivateSync
+        ? TX("Terakhir diperbarui") + ": " + new Date(cfg.lastPrivateSync).toLocaleString(LANG === "id" ? "id-ID" : "en-US")
+        : TX("Belum tersambung");
+    return '<section class="box" style="padding:12px"><b>' + TX("Sinkronisasi cloud") + '</b><div class="form">' +
+      field("sy_url", "Worker API URL", "url", cfg.url || SYNC_API_URL) + field("sy_id", "Sync ID", "text", cfg.syncId) +
+      field("sy_pin", "PIN", "password", cfg.pin) + '</div><div class="row" style="flex-wrap:wrap;gap:6px">' +
+      button("syncUp", TX("Unggah ke cloud")) + button("syncDown", TX("Unduh dari cloud")) +
+      (cfg.conflict ? button("syncForce", TX("Timpa data cloud")) : "") + button("syncOff", TX("Putuskan")) +
+      '</div><p class="mu">' + esc(status) + "</p></section>";
+  }
+
+  // Reads the form; a different account starts with a clean sync state.
+  function readForm() {
+    var old = loadCfg(),
+      next = { url: val("sy_url"), syncId: val("sy_id"), pin: val("sy_pin") };
+    if (!/^https?:\/\//.test(next.url) || !/^[a-zA-Z0-9_-]{4,64}$/.test(next.syncId) || next.pin.length < 6) {
+      toast(TX("Isi URL, Sync ID (min. 4 karakter), dan PIN (min. 6 karakter)."), 1);
+      return false;
+    }
+    if (old.url !== next.url || old.syncId !== next.syncId) saveCfg(next);
+    else saveCfg(Object.assign(old, next));
+    return true;
   }
 
   return {
@@ -198,7 +264,11 @@ var SxsSync = (function () {
     pushPrivate: pushPrivate,
     pullPrivate: pullPrivate,
     markDirty: markDirty,
+    panel: panel,
+    readForm: readForm,
     init: init,
   };
 })();
 SxsSync.init();
+// Settings was drawn before this script loaded; draw it again with the sync form.
+if (S.tab === "set") render();
