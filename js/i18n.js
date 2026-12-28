@@ -543,6 +543,8 @@ var EN = {
   "Atur weekly checklist": "Edit weekly checklist",
   "Tambah weekly task": "Add weekly task",
   "sejak": "since",
+  "Daily belum selesai": "Unfinished dailies",
+  "Lihat daily": "View dailies",
   "Cara memakai": "How to use",
   "Backup lengkap": "Full backup",
   "Isi Worker API URL (tanpa /api/health), Sync ID, dan PIN. Gunakan isian yang sama di semua perangkat.": "Enter the Worker API URL (without /api/health), Sync ID and PIN. Use the same values on every device.",
