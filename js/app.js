@@ -4227,7 +4227,13 @@ var CLICK_ACTIONS = {
     // The new number already reflects anything taken this week.
     delete take[k];
     S.gth = S.gth || {};
-    S.gth[a.id] = { v: Math.floor(+raw), k: k, take: take };
+    S.gth[a.id] = {
+      v: Math.floor(+raw),
+      k: k,
+      d: diff(a.created, gd()) + 1,
+      m: Math.max(0, Math.floor(+val("gth_mission") || 0)),
+      take: take,
+    };
     toast(TX("Tersimpan"));
   },
   gthTake: function (d) {

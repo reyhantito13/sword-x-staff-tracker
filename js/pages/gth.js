@@ -27,9 +27,14 @@ var GTH_REC = [2, 4, 5, 7, 9, 11, 13, 15, 17, 18, 19, 20, 21, 23, 25, 27, 29, 31
 function gthName(w) {
   return esc(GTH_T5[w - 1]) + (GTH_REC.indexOf(w) >= 0 ? ' <span class="tag live">★ ' + TX("Disarankan") + "</span>" : "");
 }
+var GTH_DAILY = 240;
+// Days still to come in the saved week, counted from the day the energy was saved.
+function gthDaysLeft(rec) {
+  return rec.d ? Math.min(7, Math.max(0, rec.k * 7 + 7 - rec.d)) : 0;
+}
 // Energy at the start of week n, after the takes planned for earlier weeks.
 function gthEnergy(rec, n) {
-  var e = rec.v + GTH_GAIN * (n - rec.k);
+  var e = rec.v + gthDaysLeft(rec) * GTH_DAILY + (rec.m || 0) + GTH_GAIN * (n - rec.k);
   Object.keys(rec.take || {}).forEach(function (w) {
     if (+w >= rec.k && +w < n) e -= GTH_COST;
   });
@@ -79,15 +84,20 @@ function vGth() {
     rows += '<tr><td style="' + cell + ';white-space:nowrap">' + esc(date) + '</td><td style="' + cell + '">' + gthName(w) +
       '</td><td style="' + cell + '">' + (e === null ? "-" : e.toLocaleString(locale)) + '</td><td style="' + cell + '">' + status +
       '</td><td style="' + cell + '"><button class="ib" data-a="gthTake" data-week="' + w + '" aria-pressed="' + taken +
-      '" aria-label="' + TX("Ambil T5") + " " + esc(date) + '">' + (taken ? "☑" : "☐") + "</button></td></tr>";
+      '" aria-label="' + TX("Ambil T5") + " " + esc(date) + '">' + (taken ? "☑" : "☐") + "</button></td>" + "</tr>";
   }
   return '<section class="box" style="padding:12px"><label class="mu" for="gth_energy">' + TX("Energy saat ini") + "</label>" +
     '<div class="row" style="gap:6px"><input type="number" inputmode="numeric" min="0" id="gth_energy" value="' +
-    (st.energy === null || st.energy < 0 ? "" : st.energy) + '" style="width:140px"><button class="btn" data-a="gthSave">' + TX("Simpan") + "</button></div>" +
+    (st.energy === null ? "" : st.rec.k === st.k ? st.rec.v : Math.max(0, st.energy)) + '" style="width:140px"><input type="number" inputmode="numeric" min="0" id="gth_mission" placeholder="' +
+    TX("Misi belum diklaim") + '" aria-label="' + TX("Misi belum diklaim") + '" value="' + (st.rec && st.rec.k === st.k && st.rec.m ? st.rec.m : "") + '" style="width:170px"><button class="btn" data-a="gthSave">' + TX("Simpan") + "</button></div>" +
     '<p class="mu">' + TX("T5 butuh 3.240 energy. Bertambah 2.250 per minggu.") + "</p>" +
+    (st.rec && st.rec.k === st.k
+      ? '<p><b>' + TX("Estimasi minggu ini") + ": " + st.energy.toLocaleString(locale) + "</b> <span class=\"mu\">= " + st.rec.v.toLocaleString(locale) +
+        " + " + gthDaysLeft(st.rec) + " " + TX("hari") + " × " + GTH_DAILY + " + " + TX("misi") + " " + (st.rec.m || 0).toLocaleString(locale) + "</span></p>"
+      : "") +
     '<p class="mu">★ ' + TX("Saran: utamakan skill shard kelas 4 ke atas dan mythic relic. Primal Gem dan Lucky Statue sebagian besar dilewati.") + "</p></section>" +
     '<section class="box" style="padding:12px;overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>' +
-    ["Tanggal", "Hadiah T5", "Energy", "Status", "Ambil T5"].map(function (h) {
+    ["Tanggal", "Hadiah T5", "Energy akhir minggu", "Status", "Ambil T5"].map(function (h) {
       return '<th style="' + cell + '">' + TX(h) + "</th>";
     }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></section>" +
     gthPastHtml(a, st.k, locale, cell);
