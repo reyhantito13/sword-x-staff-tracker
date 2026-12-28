@@ -139,8 +139,8 @@ function vSetup() {
       .join("") +
     '<div class="box" style="margin-bottom:10px;padding:10px 12px"><b>' +
     TX("Backup") +
-    '</b><p class="mu">' + TX("Pilih cakupan backup akun.") + "</p>" +
-    '<div class="form"><button class="btn" data-a="setupAccountsSave">' +
+    '</b><p class="mu">' + TX("Pilih cakupan backup akun.") + "</p>" + bkRemindHtml() +
+    '<div class="form"><button class="btn" data-a="opensave" data-k="full">' + TX("Backup lengkap") + '</button><button class="btn o" data-a="setupAccountsSave">' +
     TX("Backup semua akun") +
     '</button><button class="btn o" data-a="openload">' +
     TX("Pulihkan backup") +
@@ -164,54 +164,6 @@ function vSetup() {
 var QEDIT = null;
 
 function vSet() {
-  var full = sumTable(sumRows(true)),
-    sp = tbSpec(),
-    acs = "",
-    selectedAccount = null;
-  if (BKCAT === "account") {
-    selectedAccount = bkAccount();
-    BKACCOUNT = selectedAccount.id;
-    acs =
-      '<label class="fl"><span>' +
-      TX("Pilih akun") +
-      '</span><select id="bkAccount">' +
-      S.accounts
-        .map(function (a) {
-          return (
-            '<option value="' +
-            esc(a.id) +
-            '"' +
-            (a.id === selectedAccount.id ? " selected" : "") +
-            ">" +
-            esc(a.name) +
-            "</option>"
-          );
-        })
-        .join("") +
-      "</select></label>";
-  }
-  if (BKCAT === "accounts")
-    acs =
-      '<div class="tabs">' +
-      [
-        ["acc", "Akun"],
-        ["progress", "Progres harian"],
-        ["currency", "Currency region"],
-        ["todo", "To-do"],
-      ]
-        .map(function (x) {
-          return (
-            '<button data-a="bkacc" data-k="' +
-            x[0] +
-            '" class="' +
-            (BKACC === x[0] ? "on" : "") +
-            '">' +
-            TX(x[1]) +
-            "</button>"
-          );
-        })
-        .join("") +
-      "</div>";
   return (
     "<h2>" +
     TX("Tampilan") +
@@ -220,70 +172,6 @@ function vSet() {
     ' style="width:20px;height:20px"><span class="t">' +
     TX("Tampilkan strategi stamina GTH di kartu hari") +
     "</span></label>" +
-    "<h2>" +
-    TX("Backup keseluruhan") +
-    '</h2><p class="mu">' +
-    TX(
-      "Data tersimpan di browser ini. Simpan sebagai teks atau file untuk backup, atau muat dari teks atau file untuk memulihkan.",
-    ) +
-    "</p>" +
-    bkRemindHtml() +
-    full +
-    '<div class="form"><button class="btn" data-a="opensave" data-k="full">' +
-    TX("Simpan data sebagai teks") +
-    '</button><button class="btn o" data-a="openload">' +
-    TX("Muat data dari teks") +
-    "</button></div>" +
-    '<details><summary class="mu">' +
-    TX("Data mentah (JSON)") +
-    '</summary><textarea id="bk" style="min-height:120px">' +
-    esc(JSON.stringify(backupObj())) +
-    '</textarea><div class="form"><button class="btn" data-a="imp">' +
-    TX("Muat dari teks") +
-    '</button><button class="btn o" data-a="bkcopy">' +
-    TX("Salin backup") +
-    "</button></div></details>" +
-    "<h2>" +
-    TX("Backup per kategori") +
-    '</h2><p class="mu">' +
-    TX(
-      "Backup atau pulihkan satu kategori saja. Memuat akan mengganti data kategori itu saja, data lain tidak berubah.",
-    ) +
-    "</p>" +
-    '<label class="fl"><span>' +
-    TX("Kategori") +
-    '</span><select id="bkc">' +
-    catOptions() +
-    "</select></label>" +
-    acs +
-    '<p class="mu" style="margin:4px 0">' +
-    catHint(BKCAT) +
-    "</p>" +
-    (sp
-      ? '<p class="mu" style="margin:4px 0">' +
-        TX("Tabel di bawah bisa diedit langsung. Perubahan tersimpan otomatis dan bisa diurungkan.") +
-        "</p>" +
-        tbHtml(sp)
-      : BKCAT === "account"
-        ? sumTable(accountBackupRows(selectedAccount.id))
-        : '<p class="mu" style="margin:4px 0">' +
-          TX("Pilih sub-kategori jadwal untuk mengedit tabelnya.") +
-          "</p>" +
-          sumTable(sumRows(false))) +
-    '<div class="form"><button class="btn" data-a="opensave" data-k="cat">' +
-    TX("Simpan data sebagai teks") +
-    '</button><button class="btn o" data-a="openload">' +
-    TX("Muat data dari teks") +
-    "</button></div>" +
-    '<details><summary class="mu">' +
-    TX("Data mentah (JSON)") +
-    '</summary><textarea id="bkc2" style="min-height:110px">' +
-    esc(JSON.stringify(catData(BKCAT))) +
-    '</textarea><div class="form"><button class="btn" data-a="impc">' +
-    TX("Muat kategori") +
-    '</button><button class="btn o" data-a="bkcat">' +
-    TX("Salin backup") +
-    "</button></div></details>" +
     (typeof SxsSync !== "undefined" ? SxsSync.panel() : "")
   );
 }

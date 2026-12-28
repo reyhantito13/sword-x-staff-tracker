@@ -235,7 +235,21 @@ var SxsSync = (function () {
       : cfg.lastPrivateSync
         ? TX("Terakhir diperbarui") + ": " + new Date(cfg.lastPrivateSync).toLocaleString(LANG === "id" ? "id-ID" : "en-US")
         : TX("Belum tersambung");
-    return '<section class="box" style="padding:12px"><b>' + TX("Sinkronisasi cloud") + '</b><div class="form">' +
+    var guide = '<details><summary class="mu">' + TX("Cara memakai") + '</summary><ol class="mu">' +
+      [
+        "Isi Worker API URL (tanpa /api/health), Sync ID, dan PIN. Gunakan isian yang sama di semua perangkat.",
+        "Di perangkat dengan data terlengkap, tekan Unggah ke cloud.",
+        "Di perangkat lain, tekan Unduh dari cloud. Data di perangkat itu akan diganti.",
+        "Setelah itu perubahan terkirim otomatis, dan data terbaru diambil saat aplikasi dibuka.",
+        "Jika muncul konflik, pilih Unduh dari cloud atau Timpa data cloud.",
+        "Pakai Sync ID dan PIN yang sulit ditebak, dan jangan bagikan ke orang lain.",
+      ]
+        .map(function (t) {
+          return "<li>" + TX(t) + "</li>";
+        })
+        .join("") +
+      "</ol></details>";
+    return '<section class="box" style="padding:12px"><b>' + TX("Sinkronisasi cloud") + "</b>" + guide + '<div class="form">' +
       field("sy_url", "Worker API URL", "url", cfg.url || SYNC_API_URL) + field("sy_id", "Sync ID", "text", cfg.syncId) +
       field("sy_pin", "PIN", "password", cfg.pin) + '</div><div class="row" style="flex-wrap:wrap;gap:6px">' +
       button("syncUp", TX("Unggah ke cloud")) + button("syncDown", TX("Unduh dari cloud")) +

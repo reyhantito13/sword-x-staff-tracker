@@ -4074,7 +4074,7 @@ var CLICK_ACTIONS = {
     SCRT = null;
   },
   gotoset: function () {
-    S.tab = "set";
+    S.tab = "setup";
   },
   moreDays: function () {
     S.more = (S.more || 0) + 30;
