@@ -52,6 +52,24 @@ details > summary {
   line-height: 1;
   cursor: pointer;
 }
+.gth-table-box {
+  overflow-x: clip;
+}
+.gth-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--divider) !important;
+  padding-top: 12px !important;
+  padding-bottom: 10px !important;
+}
+@media (max-width: 768px) {
+  .gth-table-box {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
 .hbtn.o {
   background: var(--sf);
   color: var(--tx);

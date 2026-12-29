@@ -119,11 +119,9 @@ function planRow(p) {
     dayRange(p) +
     '</div><div class="pm"><div><b>' +
     esc(p.name) +
-    '</b> <span class="tag" style="color:' +
-    (CC[p.type] || "var(--mu)") +
-    '">' +
-    (TY[p.type] || "") +
-    "</span></div>" +
+    '</b>' +
+    (TY[p.type] ? ' <span class="mu">\u00b7 ' + TY[p.type] + "</span>" : "") +
+    "</div>" +
     (inf ? '<div class="mu">' + inf + "</div>" : "") +
     '</div><div class="pa">' +
     icoBtns(0, ["", "", "editPlan"], p.id, "data-delplan") +

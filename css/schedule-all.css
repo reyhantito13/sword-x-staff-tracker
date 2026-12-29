@@ -30,12 +30,19 @@
 }
 .ib {
   border: 1px solid var(--ln);
-  background: var(--sf);
-  border-radius: 8px;
-  padding: 3px 10px;
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 0 10px;
   cursor: pointer;
-  font-size: 15px;
-  min-width: 34px;
+  font-size: 13px;
+  font-weight: 500;
+  height: 30px;
+  min-height: 30px;
+  min-width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
 }
 .cal {
   display: grid;
@@ -120,14 +127,24 @@
   }
 }
 .cdc {
-  font:
-    600 15px ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    Consolas,
-    monospace;
-  letter-spacing: 0.3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.04em;
   word-break: break-all;
+}
+.code-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.code-grid .row {
+  border-bottom: 1px solid var(--bd);
+}
+@media (min-width: 1024px) {
+  .code-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 16px;
+  }
 }
 .rl {
   display: flex;
@@ -170,8 +187,8 @@
   justify-content: space-between;
   align-items: flex-end;
   flex-wrap: wrap;
-  gap: 10px 16px;
-  margin-bottom: 10px;
+  gap: 12px 24px;
+  margin-bottom: 20px;
 }
 .all-top-bar h2 {
   margin: 0;
@@ -180,52 +197,138 @@
   margin-left: auto;
   min-width: 150px;
 }
+.all-view-pick select {
+  height: 30px;
+  min-height: 30px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
 .all-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
   align-items: start;
 }
-.all-main-left,
-.all-main-right {
+.all-main-left {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+.acc-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.acc-card > .dh {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.acc-card > .dh > div:first-child {
   min-width: 0;
 }
+.acc-card > .dh > div:last-child {
+  flex: none;
+}
+.acc-card .in3.sv {
+  margin: 2px 0;
+}
 .all-main-right {
+  min-width: 0;
   position: sticky;
-  top: 12px;
-  max-width: 380px;
+  top: 20px;
+  align-self: start;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .all-main-right .ov-wrap {
   flex-direction: column;
   align-items: stretch;
   margin-bottom: 0;
+  gap: 14px;
 }
-.all-main-right .ov-box {
+.all-main-right .ov-box,
+.ongoing-box {
   width: 100%;
+  padding: 12px 14px;
 }
-@media (max-width: 960px) {
+.ongoing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.ongoing-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--bd);
+  font-size: 13px;
+}
+.ongoing-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.ongoing-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ongoing-accs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ongoing-acc {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--mu);
+}
+@media (max-width: 1023px) {
   .all-main-grid {
     grid-template-columns: 1fr;
+    gap: 16px;
   }
   .all-main-right {
     position: static;
+    width: 100%;
     max-width: none;
+    max-height: none;
+    overflow-y: visible;
     order: -1;
   }
-  .all-main-right .ov-wrap {
-    flex-direction: row;
-    align-items: flex-start;
+}
+@media (max-width: 768px) {
+  .ib,
+  .dh .btn {
+    min-width: 36px;
+    min-height: 36px;
+    height: 36px;
   }
-  .all-main-right .ov-box {
-    width: fit-content;
+  .st {
+    padding: 4px 8px;
+  }
+  .st b {
+    font-size: 1.1rem;
   }
 }
 .ov-wrap {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 20px;
   align-items: flex-start;
-  margin-bottom: 10px;
+  margin-bottom: 20px;
 }
 .ov-box {
   width: fit-content;
@@ -249,13 +352,34 @@
   cursor: pointer;
 }
 .st {
-  background: var(--surface-2);
+  background: transparent;
   border: 0;
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: 0;
+  padding: 4px 12px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.in3.sv .st:first-child,
+.prog-summary .st:first-child {
+  padding-left: 0;
+}
+.in3.sv .st:not(:last-child),
+.prog-summary .st:not(:last-child) {
+  border-right: 1px solid var(--divider);
+}
+.st .mu {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--mu);
+  opacity: 0.7;
 }
 .st b {
-  font-size: 18px;
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--tx);
   display: block;
   font-variant-numeric: tabular-nums;
 }
@@ -263,11 +387,16 @@
   background: var(--sf);
   border: 1px solid var(--ln);
   border-radius: 8px;
-  margin: 10px 0;
-  padding: 10px 12px;
+  margin: 12px 0;
+  padding: 14px 16px;
 }
 .day.today {
-  border: 2px solid var(--ac);
+  border: 1px solid rgba(229, 169, 60, 0.45);
+  background: var(--surface);
+}
+.box.editing,
+.day.editing {
+  border-color: rgba(229, 169, 60, 0.45);
 }
 .dh {
   display: flex;
@@ -277,29 +406,43 @@
   flex-wrap: wrap;
 }
 .dh .btn {
-  padding: 3px 14px;
+  padding: 0 12px;
+  height: 30px;
+  min-height: 30px;
 }
 .dh b {
-  font-size: 17px;
+  font-size: 16px;
 }
 .ms {
-  border-left: 3px solid var(--ac);
-  background: var(--bd);
-  border-radius: 4px;
-  padding: 3px 8px;
-  margin: 5px 0;
+  position: relative;
+  border-left: 0;
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 9px 12px 9px 24px;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
 }
-.ms.region {
-  border-color: var(--wa);
+.ms::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 15px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ac);
 }
-.ms.dungeon {
-  border-color: var(--rd);
+.ms.region::before {
+  background: var(--wa);
 }
-.ms.job {
-  border-color: var(--ok);
+.ms.dungeon::before {
+  background: var(--rd);
 }
-.ms.season {
-  border-color: var(--mu);
+.ms.job::before {
+  background: var(--ok);
+}
+.ms.season::before {
+  background: var(--mu);
 }
 .in3 {
   display: grid;

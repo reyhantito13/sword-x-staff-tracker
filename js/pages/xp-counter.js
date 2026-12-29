@@ -154,9 +154,8 @@ function xpSummaryHtml(a, st) {
     targetBody = noRate ? "" : '<b>' + plan.toTarget.toLocaleString(LOC()) + " " + TX("XP tersisa") + '</b><span>' + fmtXpDuration(targetEta) + "</span><small>" + xpArrival(targetEta) + "</small>";
   return (noRate ? '<p class="xp-no-rate">' + TX("Isi Bed XP/jam untuk melihat estimasi waktu") + "</p>" : "") +
     '<div class="xp-results">' +
-    '<div class="xp-result-card"><h3>' + TX("Next level") + '</h3>' + (nextBody || '<b>' + plan.remNext.toLocaleString(LOC()) + ' XP</b>') + "</div>" +
-    '<div class="xp-result-card"><h3>' + TX("Target level") + '</h3>' + (targetBody || '<b>' + plan.toTarget.toLocaleString(LOC()) + ' XP</b>') + "</div></div>" +
-    status +
+    '<div class="xp-result-card"><div class="xp-card-head"><h3>' + TX("Next level") + '</h3>' + status + '</div>' + (nextBody || '<b>' + plan.remNext.toLocaleString(LOC()) + ' XP</b>') + "</div>" +
+    '<div class="xp-result-card"><div class="xp-card-head"><h3>' + TX("Target level") + '</h3>' + status + '</div>' + (targetBody || '<b>' + plan.toTarget.toLocaleString(LOC()) + ' XP</b>') + "</div></div>" +
     '<div class="xp-estimate-note"><span>' + TX("Estimasi, terakhir diperbarui:") + " " + esc(updated) + "</span>" +
     '<button class="btn o xp-refresh" data-a="xpRefresh">' + TX("Refresh actual data") + "</button></div>" +
     (result.est.legacy ? '<p class="xp-validation">' + TX("Data lama belum memiliki waktu penyimpanan. Simpan ulang untuk mulai estimasi.") + "</p>" : "");
@@ -170,12 +169,13 @@ function vXp() {
     live = xpFormState(st),
     modePct = !st.useExact;
   return '<p class="mu">' + TX("Hitung estimasi waktu naik level dari Bed XP/jam.") + '</p>' +
-    '<section class="xp-form-card box"><div class="xp-form-grid">' +
+    '<section class="xp-form-card box"><div class="xp-form-head"><div class="xp-segment" role="group" aria-label="' + TX("XP saat ini") + '">' +
+    '<button type="button" class="' + (modePct ? "on" : "") + '" data-xp-mode="pct">XP bar %</button><button type="button" class="' + (!modePct ? "on" : "") + '" data-xp-mode="exact">Exact XP</button></div></div>' +
+    '<div class="xp-form-grid">' +
     '<label class="fl"><span>' + TX("Current Level") + '</span><input id="xp_cur" type="number" min="1" max="' + max + '" value="' + esc(live.lv) + '"><small id="xp_cur_err" class="xp-error"></small></label>' +
     '<label class="fl"><span>' + TX("Target Level") + '</span><input id="xp_tgt" type="number" min="2" max="' + max + '" value="' + esc(st.targetLv) + '"><small id="xp_tgt_err" class="xp-error"></small></label>' +
-    '<div class="xp-current-xp"><div class="xp-segment" role="group" aria-label="' + TX("XP saat ini") + '">' +
-    '<button type="button" class="' + (modePct ? "on" : "") + '" data-xp-mode="pct">XP bar %</button><button type="button" class="' + (!modePct ? "on" : "") + '" data-xp-mode="exact">Exact XP</button></div>' +
-    '<label class="fl" id="xp_pct_wrap" style="' + (st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_pct" type="number" min="0" max="100" value="' + esc(live.pct) + '"><small id="xp_pct_err" class="xp-error"></small></label>' +
+    '<div class="xp-current-xp">' +
+    '<label class="fl" id="xp_pct_wrap" style="' + (st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + ' (%)</span><input id="xp_pct" type="number" min="0" max="100" value="' + esc(live.pct) + '"><small id="xp_pct_err" class="xp-error"></small></label>' +
     '<label class="fl" id="xp_exact_wrap" style="' + (!st.useExact ? "display:none" : "") + '"><span>' + TX("XP saat ini") + '</span><input id="xp_exact" type="number" min="0" value="' + esc(Math.round(live.xp)) + '"><small id="xp_exact_err" class="xp-error"></small></label></div>' +
     '<label class="fl"><span>Bed XP / ' + TX("jam") + '</span><input id="xp_bed" value="' + esc(fmtIn(st.bedXpHr || "")) + '" inputmode="decimal"><small id="xp_bed_err" class="xp-error"></small></label>' +
     '<button class="btn xp-save" data-a="xpSave">' + TX("Save & update") + "</button></div></section>" +

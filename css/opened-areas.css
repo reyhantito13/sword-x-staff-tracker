@@ -104,22 +104,55 @@
 .zone-region-progress progress {
   grid-column: 1 / -1;
 }
+.zone-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--bg);
+  padding: 10px 0 6px;
+  border-bottom: 1px solid var(--ln);
+  margin-bottom: 8px;
+}
 .zone-list {
   display: grid;
-  gap: 6px;
-  margin-top: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+@media (max-width: 768px) {
+  .zone-sticky-bar {
+    position: static;
+    padding: 4px 0;
+  }
+  .zone-list {
+    grid-template-columns: 1fr;
+  }
 }
 .zone-row {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  padding: 10px 12px;
+  padding: 10px 12px 12px;
   border: 1px solid var(--ln);
   border-radius: 8px;
   background: var(--sf);
+  position: relative;
+  overflow: hidden;
+}
+.zone-row::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--surface-2);
 }
 .zone-row.opened {
-  border-color: var(--ok);
+  border-color: rgba(74, 222, 128, 0.25);
+}
+.zone-row.opened::after {
+  background: var(--ok);
 }
 .zone-check {
   padding-top: 2px;
@@ -158,6 +191,6 @@
   padding: 7px 12px;
 }
 .in3.sv {
-  grid-template-columns: 1fr;
-  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
 }

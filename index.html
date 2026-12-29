@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0d9488" />
+    <meta name="theme-color" content="#0d0d0f" />
     <meta
       name="description"
       content="Sword x Staff progression tracker: daily CP, level, Dawnium, schedules, gift codes, and to-dos."
@@ -24,8 +24,16 @@
     <script>
       try {
         var th = localStorage.getItem("sxs-theme");
-        if (th === "light" || th === "dark") document.documentElement.dataset.theme = th;
-      } catch (e) {}
+        if (th === "dark") th = "obsidian";
+        else if (th === "light") th = "alabaster";
+        var valid = { obsidian: 1, arcane: 1, crimson: 1, verdant: 1, alabaster: 1 };
+        if (!valid[th]) {
+          th = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "alabaster" : "obsidian";
+        }
+        document.documentElement.dataset.theme = th;
+      } catch (e) {
+        document.documentElement.dataset.theme = "obsidian";
+      }
     </script>
   </head>
   <body>
@@ -36,15 +44,15 @@
         <span class="lg" role="group" aria-label="Language"
           ><button data-lang="en" class="on" aria-pressed="true">EN</button
           ><button data-lang="id" aria-pressed="false">ID</button></span
-        ><button
+        ><span class="theme-wrap"><button
           type="button"
-          class="hbtn o"
+          class="hbtn o theme-btn"
           id="themeBtn"
-          aria-label="Dark theme"
-          title="Dark theme"
-        >
-          ☾
-        </button>
+          aria-label="Theme"
+          aria-expanded="false"
+          aria-haspopup="menu"
+          title="Theme"
+        ><span class="theme-dot"></span></button><div class="theme-menu" id="themeMenu" role="menu" hidden></div></span>
         <button
           type="button"
           class="hbtn"

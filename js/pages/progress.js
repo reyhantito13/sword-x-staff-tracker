@@ -168,11 +168,12 @@ function progTrendHtml(a) {
       );
     })
     .join("");
-  var dots = pts
+    var accentColor = (window.getComputedStyle && getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()) || "#e5a93c";
+    var dots = pts
     .map(function (p) {
       var ms = milestones[p.d],
         r = ms ? 4 : 2.5,
-        col = ms ? ms.color : "var(--ac)",
+        col = ms ? ms.color : accentColor,
         tip = "Day " + p.d + ": " + fmtV(p.v) + (ms ? " · " + ms.labels.join(", ") : "");
       return (
         '<circle cx="' +
@@ -205,10 +206,10 @@ function progTrendHtml(a) {
     mLines +
     '<polygon points="' +
     areaPts +
-    '" fill="var(--ac)" opacity="0.12"/>' +
+    '" fill="' + esc(accentColor) + '" opacity="0.12"/>' +
     '<polyline points="' +
     polyPts +
-    '" fill="none" stroke="var(--ac)" stroke-width="2.2" stroke-linejoin="round"/>' +
+    '" fill="none" stroke="' + esc(accentColor) + '" stroke-width="2.2" stroke-linejoin="round"/>' +
     dots +
     '</svg><div class="trend-leg mu"><span><span style="color:var(--rd)">●</span> ' +
     TX("Dungeon baru") +
@@ -355,6 +356,67 @@ function progTableHtml(a, td) {
   });
   return '<div class="prog-table-wrap"><table class="prog-table"><thead><tr><th>Day</th><th>' + TX("Tanggal") + '</th><th>Level</th><th>CP</th><th>Dawnium</th><th>' + TX("Selisih") + '</th><th>' + TX("Event") + '</th><th></th></tr></thead><tbody>' + rows.join("") + '</tbody></table></div>';
 }
+function progSeasonSummaryHtml(a, td) {
+  var allSeasons = (S.plan || []).filter(function (p) { return p.type === "season"; }).sort(function (x, y) { return x.day - y.day; }),
+    active = allSeasons.filter(function (p) {
+      return td >= p.day && td <= (p.end >= p.day ? p.end : td);
+    }).sort(function (x, y) { return y.day - x.day; })[0];
+  if (!active) {
+    var firstS = allSeasons[0];
+    if (!firstS || td < firstS.day) {
+      active = { id: "pre", name: "Pre-Season", day: 1, end: firstS ? firstS.day - 1 : td };
+    } else {
+      active = allSeasons[allSeasons.length - 1];
+    }
+  }
+  var from = active.day,
+    rawEnd = active.end >= active.day ? active.end : td,
+    duration = Math.max(1, rawEnd - from + 1),
+    curSeasonDay = Math.min(duration, Math.max(1, td - from + 1)),
+    daysLeft = Math.max(0, rawEnd - td),
+    pct = Math.min(100, Math.max(0, (curSeasonDay / duration) * 100)).toFixed(1),
+    to = Math.min(td, rawEnd),
+    logs = (S.log || {})[a.id] || {},
+    elapsedDays = to >= from ? to - from + 1 : 0,
+    filledDays = 0,
+    cpPts = [],
+    lvPts = [];
+  var base = seasonStart(a.id, active);
+  if (base.cp != null && base.cp !== "") cpPts.push({ d: from, v: +base.cp });
+  if (base.lv != null && base.lv !== "") lvPts.push({ d: from, v: +base.lv });
+  for (var d = from; d <= to; d++) {
+    var l = logs[d] || {};
+    if (l.cp != null || l.lv != null || l.dw != null) filledDays++;
+    if (l.cp != null && l.cp !== "") {
+      var c = +progressionCp(a.id, d);
+      if (!isNaN(c)) cpPts.push({ d: d, v: c });
+    }
+    if (l.lv != null && l.lv !== "") lvPts.push({ d: d, v: +l.lv });
+  }
+  var cpGain = cpPts.length >= 2 ? cpPts[cpPts.length - 1].v - cpPts[0].v : null,
+    lvGain = lvPts.length >= 2 ? lvPts[lvPts.length - 1].v - lvPts[0].v : null,
+    cpSpan = cpPts.length >= 2 ? Math.max(1, cpPts[cpPts.length - 1].d - cpPts[0].d) : 0,
+    avgDay = cpGain != null && cpSpan > 0 ? Math.round(cpGain / cpSpan) : null;
+  var gainText = (cpGain == null && lvGain == null)
+    ? "-"
+    : (cpGain != null ? (cpGain >= 0 ? "+" : "") + fmt(cpGain) + " CP" : "") +
+      (cpGain != null && lvGain != null ? " · " : "") +
+      (lvGain != null ? (lvGain >= 0 ? "+" : "") + lvGain + " Lv" : "");
+  return (
+    '<section class="box prog-side-summary"><div class="dh" style="margin-bottom:4px"><b>' +
+    TX("Musim ini") +
+    '</b><span class="mu">' +
+    esc(active.name) +
+    '</span></div><div class="prog-this-season-bar"><div class="mu">' +
+    "Day " + curSeasonDay + " / " + duration + " · " + daysLeft + " " + TX("hari lagi") +
+    '</div><div class="prog-season-progress gold"><i style="width:' + pct + '%"></i></div></div>' +
+    '<div class="prog-sum-rows">' +
+    '<div class="prog-sum-row"><span class="mu">' + TX("Season Gain") + '</span><b>' + esc(gainText) + "</b></div>" +
+    '<div class="prog-sum-row"><span class="mu">' + TX("Avg / Day") + '</span><b>' + (avgDay == null ? "-" : (avgDay >= 0 ? "+" : "") + fmt(avgDay) + " CP") + "</b></div>" +
+    '<div class="prog-sum-row"><span class="mu">' + TX("Logged") + '</span><b>' + filledDays + " / " + elapsedDays + " " + TX("hari terisi") + "</b></div>" +
+    "</div></section>"
+  );
+}
 function vProg() {
   if (S.pall) return vTbl();
   var a = acc(),
@@ -437,9 +499,9 @@ function vProg() {
     });
     h+="</div>";
   } else h+=progTableHtml(a,td);
-  h+='</div><aside class="prog-main-right"><div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div></aside></div>";
-  h+='<details class="xp-upcoming prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + "</h3></summary>";
-  h+='<div class="xp-target-list">' +
+  var upcomingHtml =
+    '<details class="prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + "</h3></summary>" +
+    '<div class="prog-upcoming-list">' +
     (function () {
       var plans = (S.plan||[]).filter(function(p){ return p.type==="region" || p.type==="dungeon" || p.type==="event"; }),
         nearest = [],
@@ -451,11 +513,12 @@ function vProg() {
       (S.jobs||[]).filter(function(j){return j.day>=td;}).sort(function(x,y){return x.day-y.day;}).slice(0,1).forEach(function(j){
         nearest.push({type:"job", name:j.name, day:j.day, note:j.req||""});
       });
+      if (!nearest.length) return '<div class="mu">' + TX("Tidak ada") + "</div>";
       return nearest.map(function(p){
-        return '<article class="xp-target-card"><div><span class="xp-category">' + TX(p.type==="job"?"Job change":TY[p.type] || p.type) + '</span><b>' + esc(p.name) + '</b><small>Day ' + p.day + "</small></div>" +
-          '<div class="xp-target-meta"><span>' + (p.day-td) + " " + TX("hari") + "</span>" + (p.note?'<span>'+esc(p.note)+"</span>":"")+"</div></article>";
+        return '<div class="prog-upcoming-row ' + esc(p.type) + '"><div class="prog-upcoming-title"><b>' + esc(p.name) + '</b><span class="mu">' + TX(p.type==="job"?"Job change":TY[p.type] || p.type) + '</span></div>' +
+          '<div class="prog-upcoming-meta mu">Day ' + p.day + " · " + (p.day-td) + " " + TX("hari") + (p.note ? " · " + esc(p.note) : "") + "</div></div>";
       }).join("");
     })() + "</div></details>";
-  h+='<div class="prog-bottom">'+seasonStartsHtml(a)+seasonCompareHtml(a,td)+"</div>";
+  h+='</div><aside class="prog-main-right"><div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div>"+progSeasonSummaryHtml(a,td)+upcomingHtml+seasonStartsHtml(a)+seasonCompareHtml(a,td)+"</aside></div>";
   return h;
 }

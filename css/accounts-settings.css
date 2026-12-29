@@ -176,6 +176,13 @@
 .task-mgr-grid > section {
   min-width: 0;
 }
+.task-mgr-grid .row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.task-mgr-grid .row:last-of-type {
+  border-bottom: 0;
+}
 @media (max-width: 800px) {
   .task-mgr-grid {
     grid-template-columns: 1fr;

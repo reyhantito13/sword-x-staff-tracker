@@ -25,7 +25,16 @@ function vAll() {
       "</button></div></div>";
   h += demoBannerHtml();
   var ov = dailyOverviewHtml(),
-    cards = "";
+    cards = "",
+    ongoingMap = {},
+    ongoingOrder = [];
+  function pushOngoing(key, label, name, tagHtml, accName) {
+    if (!ongoingMap[key]) {
+      ongoingMap[key] = { label: label, name: name, tag: tagHtml, accs: [] };
+      ongoingOrder.push(key);
+    }
+    if (ongoingMap[key].accs.indexOf(accName) < 0) ongoingMap[key].accs.push(accName);
+  }
   S.accounts.forEach(function (a) {
     var td = diff(a.created, today) + 1,
       l = L(a.id, td),
@@ -61,7 +70,7 @@ function vAll() {
         '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button>" + btns;
     }
     cards +=
-      '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><div><b>' +
+      '<div class="box acc-card' + (ed ? " editing" : "") + '" id="qcard_' + esc(a.id) + '"><div class="dh"><div><b>' +
       esc(a.name) +
       "</b>" +
       (a.job ? ' <span class="mu">' + esc(a.job) + "</span>" : "") +
@@ -105,10 +114,9 @@ function vAll() {
           (g("dw") != null ? fmt(g("dw")) : "-") +
           dayGain(a.id, td, "dw") +
           '</b><span class="mu">Dawnium</span></div></div>';
-      var rd = ready(a, td),
-        tdy = "";
+      var rd = ready(a, td);
       if (view !== "minimal") cards += rd;
-      var op = S.plan
+      S.plan
         .filter(function (p) {
           return (
             hit(p, td) &&
@@ -117,27 +125,18 @@ function vAll() {
             !(p.type === "event" && p.end > p.day)
           );
         })
-        .map(function (p) {
-          return { t: p.type, l: TY[p.type] || "", n: p.name };
+        .forEach(function (p) {
+          var tg = '<span class="tag live">' + TX("hari ini") + "</span>";
+          pushOngoing((TY[p.type] || "") + "|" + p.name + "|today", TY[p.type] || "", p.name, tg, a.name);
         });
       jobsForDay(a, td).forEach(function (j) {
         var jt = jobTarget(a, j),
-          since = j.day < td ? " (Lv " + j.lv + ", " + TX("sejak") + " Day " + j.day + ")" : "";
-        op.push({ t: "job", l: "Job change", n: j.name + (jt ? " → " + jt : "") + since });
+          since = j.day < td ? " (Lv " + j.lv + ", " + TX("sejak") + " Day " + j.day + ")" : "",
+          nm = j.name + (jt ? " → " + jt : "") + since,
+          tg = '<span class="tag live">' + TX("hari ini") + "</span>";
+        pushOngoing("job|" + nm, "Job change", nm, tg, a.name);
       });
-      op.forEach(function (x) {
-        tdy +=
-          '<div class="ms ' +
-          x.t +
-          ' up"><span class="mu">' +
-          x.l +
-          "</span> <b>" +
-          esc(x.n) +
-          '</b> <span class="tag live">' +
-          TX("hari ini") +
-          "</span></div>";
-      });
-      var run = S.plan
+      S.plan
         .filter(function (p) {
           return (
             plen(p) > 1 &&
@@ -149,45 +148,53 @@ function vAll() {
                 : startsOn(p, td) || endsOn(p, td))
           );
         })
-        .map(function (p) {
+        .forEach(function (p) {
           var s = p.type !== "season" && startsOn(p, td),
             e = endsOn(p, td),
-            cur = !s && !e && p.type === "event" ? ((td - p.day) % (p.every > 0 ? p.every : 1e9)) + 1 : 0;
-          return {
-            t: p.type,
-            l: TY[p.type] || "",
-            n: p.name,
-            s: s,
-            e: e,
-            cur: cur,
-            len: plen(p),
-          };
+            cur = !s && !e && p.type === "event" ? ((td - p.day) % (p.every > 0 ? p.every : 1e9)) + 1 : 0,
+            len = plen(p),
+            tg =
+              (s ? '<span class="tag live">' + TX("mulai hari ini · ") + Nn(len, "hari") + "</span>" : "") +
+              (e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
+              (cur ? '<span class="tag live">' + TX("Berlangsung") + " · " + cur + "/" + len + " " + TX("hari") + "</span>" : "");
+          pushOngoing((TY[p.type] || "") + "|" + p.name + "|" + s + "|" + e + "|" + cur, TY[p.type] || "", p.name, tg, a.name);
         });
-      run.forEach(function (r) {
-        tdy +=
-          '<div class="ms ' +
-          r.t +
-          ' up"><span class="mu">' +
-          r.l +
-          "</span> <b>" +
-          esc(r.n) +
-          "</b> " +
-          (r.s ? '<span class="tag live">' + TX("mulai hari ini · ") + Nn(r.len, "hari") + "</span>" : "") +
-          (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
-          (r.cur ? '<span class="tag live">' + TX("Berlangsung") + " · " + r.cur + "/" + r.len + " " + TX("hari") + "</span>" : "") +
-          "</div>";
-      });
       if (ed || view !== "full") cards += guildToolHtml(a);
-      if (view === "full") {
-        cards += ed ? tdy : upCur(a, td, tdy);
+      if (view === "full" && !ed) {
+        cards += upCur(a, td, "");
         cards += stamHtml(td);
-        cards +=
-          '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:16px;align-items:start">' +
-          dailyChecklistHtml(a) + dailyChecklistHtml(a, true) + "</div>";
       }
     }
     cards += "</div>";
   });
-  if (!ov) return h + cards;
-  return h + '<div class="all-main-grid"><div class="all-main-left">' + cards + '</div><aside class="all-main-right">' + ov + "</aside></div>";
+  var ongoingBox = "";
+  if (ongoingOrder.length) {
+    ongoingBox =
+      '<div class="box ongoing-box"><div class="dh"><b>' +
+      TX("Event berlangsung") +
+      '</b></div><div class="ongoing-list">' +
+      ongoingOrder
+        .map(function (k) {
+          var it = ongoingMap[k];
+          return (
+            '<div class="ongoing-row"><div class="ongoing-head"><span><span class="mu">' +
+            esc(it.label) +
+            "</span> <b>" +
+            esc(it.name) +
+            "</b></span>" +
+            it.tag +
+            '</div><div class="ongoing-accs">' +
+            it.accs
+              .map(function (n) {
+                return '<span class="ongoing-acc">' + esc(n) + "</span>";
+              })
+              .join("") +
+            "</div></div>"
+          );
+        })
+        .join("") +
+      "</div></div>";
+  }
+  if (!ov && !ongoingBox) return h + cards;
+  return h + '<div class="all-main-grid"><div class="all-main-left">' + cards + '</div><aside class="all-main-right">' + ov + ongoingBox + "</aside></div>";
 }

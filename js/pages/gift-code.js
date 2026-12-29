@@ -122,7 +122,7 @@ function vCodes() {
     act.length +
     ")</h2>" +
     (act.length
-      ? '<div class="box">' + act.map(codeCard).join("") + "</div>"
+      ? '<div class="box code-grid">' + act.map(codeCard).join("") + "</div>"
       : '<div class="box"><div class="empty">' + TX("Belum ada kode aktif.") + "</div></div>");
   h +=
     "<h2>" +

@@ -157,7 +157,7 @@ function vGth() {
         " + " + gthDaysLeft(st.rec) + " " + TX("hari") + " × " + GTH_DAILY + " + " + TX("misi") + " " + (st.rec.m || 0).toLocaleString(locale) + "</span></p>"
       : "") +
     '<p class="mu">' + TX("★ mengikuti daftar Buy terbaru. Minggu dengan item T5 kedua butuh 4.440 energy.") + "</p></section>" +
-    '<section class="box" style="padding:12px;overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr>' +
+    '<section class="box gth-table-box" style="padding:0 12px 12px"><table class="gth-table" style="border-collapse:collapse;width:100%"><thead><tr>' +
     ["Tanggal", "Hadiah T5", "Energy akhir minggu", "Status", "Ambil T5"].map(function (h) {
       return '<th style="' + cell + '">' + TX(h) + "</th>";
     }).join("") + "</tr></thead><tbody>" + rows + "</tbody></table></section>" +

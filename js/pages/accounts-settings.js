@@ -1,9 +1,12 @@
 function vSetup() {
   var today = gd();
   return (
-    "<h2>" +
+    '<div class="dh" style="margin-bottom:6px"><h2 style="margin:0">' +
     TX("Akun") +
-    '</h2><p class="mu">' +
+    '</h2><button class="btn o" data-a="addAcc" style="height:30px;min-height:30px;padding:0 12px;font-size:13px">' +
+    TX("+ Tambah akun") +
+    "</button></div>" +
+    '<p class="mu">' +
     TX(
       "Ketuk ✎ untuk mengubah data akun. Day 1 adalah tanggal server dibuka, sedangkan Mulai dicatat adalah tanggal Anda mulai mengisi data. Level, CP, dan Dawnium yang diubah tersimpan sebagai data hari ini.",
     ) +
@@ -155,10 +158,7 @@ function vSetup() {
       .join("") +
     '</select></label><button class="btn o" data-a="setupAccountSave">' +
     TX("Backup akun dipilih") +
-    "</button></div></div>" +
-    '<div class="form"><button class="btn o" data-a="addAcc">' +
-    TX("+ Tambah akun") +
-    "</button></div>"
+    "</button></div></div>"
   );
 }
 var QEDIT = null;
@@ -231,6 +231,19 @@ function taskManagerHtml() {
     "</section></div>"
   );
 }
+function themeCardsHtml() {
+  var cur = curTheme();
+  return (
+    '<div class="mu" style="margin:10px 0 4px;font-weight:600">' + TX("Tema") + '</div><div class="theme-grid">' +
+    THEMES.map(function (t) {
+      return (
+        '<button type="button" class="theme-card' + (t.id === cur ? " on" : "") + '" data-set-theme="' + t.id + '">' +
+        '<span class="theme-swatch" style="' + themeSwatchStyle(t) + '"></span><span>' + esc(t.name) + "</span></button>"
+      );
+    }).join("") +
+    "</div>"
+  );
+}
 function vSet() {
   return (
     "<h2>" +
@@ -240,6 +253,7 @@ function vSet() {
     ' style="width:20px;height:20px"><span class="t">' +
     TX("Tampilkan strategi stamina GTH di kartu hari") +
     "</span></label>" +
+    themeCardsHtml() +
     taskManagerHtml() +
     (typeof SxsSync !== "undefined" ? SxsSync.panel() : "")
   );

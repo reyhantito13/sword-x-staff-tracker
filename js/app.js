@@ -99,7 +99,8 @@ function dailyTimeTag(timeStr, isDone) {
   return ' <span class="tag live">' + label + " · " + TX("Aktif / lewat") + "</span>";
 }
 // Open/closed state of All Accounts menus, kept across re-renders.
-var ALLOPEN = {};
+var ALLOPEN = {},
+  TDY_EXPANDED = {};
 function allOpenAttr(key, byDefault) {
   var k = ALLVIEW + ":" + key,
     open = k in ALLOPEN ? ALLOPEN[k] : byDefault;
@@ -659,6 +660,7 @@ function seasonStart(a, season) {
 }
 var OPEN = {},
   EDIT = null,
+  EDIT_FOCUS = null,
   SCRT = "day" + tdOf(),
   SCRT_BLOCK = "center";
 function tdOf() {
@@ -1472,7 +1474,7 @@ function ready(a, td) {
       return nx
         ? '<div class="ms dungeon"><span class="mu">Dungeon</span> <b>' +
             esc(p.name) +
-            '</b> <span class="tag warn">' +
+            '</b> <span class="tag warn short">' +
             esc(nx[0]) +
             TX(" kurang ") +
             fmt(nx[1] - cp) +
@@ -3453,7 +3455,16 @@ function dayRow(a, d, td) {
     isT = d === td,
     ed = EDIT === d,
     open = isT || OPEN[d] || ed,
-    fl = l.cp != null || l.lv != null || l.dw != null;
+    fl = l.cp != null || l.lv != null || l.dw != null,
+    imp = dayImportant(a, d),
+    hasEvents =
+      !!imp ||
+      !!(S.tips || {})[d] ||
+      !!L(a.id, d - 1).note ||
+      !!l.note ||
+      S.plan.some(function (p) {
+        return !isMulti(p) && hit(p, d);
+      });
   var btns =
     d > td && !ed
       ? ""
@@ -3476,9 +3487,27 @@ function dayRow(a, d, td) {
           '" aria-label="' +
           (fl ? "Edit" : TX("Isi")) +
           '">\u270e</button>';
+  if (d < td && !open && !fl && !hasEvents) {
+    return (
+      '<div class="day day-compact" id="day' +
+      d +
+      '"><div class="day-compact-main" data-tog="' +
+      d +
+      '" role="button" tabindex="0"><b>\u25b8 Day ' +
+      d +
+      '</b><span class="mu"> · ' +
+      fdate(addD(a.created, d - 1), false) +
+      '</span></div><div class="day-compact-right"><span class="tag warn">' +
+      TX("belum diisi") +
+      "</span>" +
+      btns +
+      "</div></div>"
+    );
+  }
   return (
     '<div class="day' +
     (isT ? " today" : "") +
+    (ed ? " editing" : "") +
     '" id="day' +
     d +
     '"><div class="dh"' +
@@ -3493,7 +3522,7 @@ function dayRow(a, d, td) {
     "</div></div>" +
     btns +
     "</div>" +
-    dayImportant(a, d) +
+    imp +
     (d > td && !ed ? "" : dayStats(a, d, l, ed)) +
     (open ? dayDetail(a, d, l) : dayTags(a, d, l, td)) +
     "</div>"
@@ -3622,8 +3651,9 @@ function upCur(a, td, tdy) {
         })
         .join("") +
       bp +
+      guildToolHtml(a) +
       "</div></details>"
-    : "";
+    : guildToolHtml(a);
   var l2 = tdy
     ? '<div class="all-section"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Hari ini") + "</div>" + tdy + "</div>"
     : "";
@@ -3637,7 +3667,7 @@ function upCur(a, td, tdy) {
         .join("") +
       "</div></div></details>"
     : "";
-  return l2 + urgentHtml(a, td) + ur + guildToolHtml(a) + r2;
+  return l2 + urgentHtml(a, td) + ur + r2;
 }
 
 function curInputs(a) {
@@ -3737,14 +3767,31 @@ document.addEventListener("click", function (ev) {
     if (toggle) toggle.setAttribute("aria-expanded", "false");
     return;
   }
+  var stBtn = ev.target && ev.target.closest ? ev.target.closest("[data-set-theme]") : null;
+  if (stBtn) {
+    var m0 = document.getElementById("themeMenu"),
+      tb0 = document.getElementById("themeBtn");
+    if (m0) m0.hidden = true;
+    if (tb0) tb0.setAttribute("aria-expanded", "false");
+    setTheme(stBtn.dataset.setTheme);
+    return;
+  }
   var b = ev.target && ev.target.closest ? ev.target.closest("#themeBtn") : null;
-  if (!b) return;
-  var nt = curTheme() === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = nt;
-  try {
-    localStorage.setItem("sxs-theme", nt);
-  } catch (e) {}
-  themeUI();
+  if (b) {
+    var menu = document.getElementById("themeMenu");
+    if (menu) {
+      var willOpen = menu.hidden;
+      menu.hidden = !willOpen;
+      b.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    }
+    return;
+  }
+  var openMenu = document.getElementById("themeMenu");
+  if (openMenu && !openMenu.hidden && (!ev.target || !ev.target.closest || !ev.target.closest(".theme-wrap"))) {
+    openMenu.hidden = true;
+    var tb = document.getElementById("themeBtn");
+    if (tb) tb.setAttribute("aria-expanded", "false");
+  }
 });
 function render() {
   tabs();
@@ -3796,6 +3843,19 @@ function render() {
     SCRT = null;
     SCRT_BLOCK = "start";
     if (se) se.scrollIntoView({ block: blk });
+  }
+  if (EDIT_FOCUS) {
+    var ef = EDIT_FOCUS;
+    EDIT_FOCUS = null;
+    requestAnimationFrame(function () {
+      var card = ef.card ? document.getElementById(ef.card) : null;
+      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      var inp = ef.input ? document.getElementById(ef.input) : null;
+      if (inp) {
+        try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+        if (inp.select) inp.select();
+      }
+    });
   }
 }
 function val(id) {
@@ -4310,6 +4370,9 @@ var CLICK_ACTIONS = {
       else S.ovHidden = !S.ovHidden;
     }
   },
+  togTdy: function (d) {
+    TDY_EXPANDED[d.id] = !TDY_EXPANDED[d.id];
+  },
   toggleAcc: function (d) {
     S.allHidden = S.allHidden || {};
     if (S.allHidden[d.id]) delete S.allHidden[d.id];
@@ -4334,6 +4397,7 @@ var CLICK_ACTIONS = {
   },
   editQ: function (d) {
     QEDIT = d.id;
+    EDIT_FOCUS = { card: "qcard_" + d.id, input: "q_" + d.id + "_cp" };
   },
   cancelQ: function () {
     QEDIT = null;
@@ -4442,12 +4506,12 @@ var CLICK_ACTIONS = {
   editDay: function (d) {
     EDIT = +d.d;
     OPEN[EDIT] = true;
-    SCRT = "day" + EDIT;
+    SCRT = null;
+    EDIT_FOCUS = { card: "day" + EDIT, input: "e_cp" };
   },
   cancelDay: function () {
-    var e0 = EDIT;
     EDIT = null;
-    SCRT = "day" + e0;
+    SCRT = null;
   },
   saveDay: function (d) {
     return saveDayEntry(+d.d);
@@ -5157,6 +5221,25 @@ if (typeof _sxsCorruptRecovered !== "undefined" && _sxsCorruptRecovered) {
 }
 
 document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape" && !document.getElementById("dlg")) {
+    var et = ev.target;
+    if (et && et.id && /^q_/.test(et.id) && QEDIT) {
+      var cq = document.querySelector('[data-a="cancelQ"]');
+      if (cq) {
+        ev.preventDefault();
+        cq.click();
+        return;
+      }
+    }
+    if (et && et.id && /^e_/.test(et.id) && EDIT != null) {
+      var cd = document.querySelector('[data-a="cancelDay"]');
+      if (cd) {
+        ev.preventDefault();
+        cd.click();
+        return;
+      }
+    }
+  }
   if (ev.key !== "Enter" || ev.isComposing) return;
   var t = ev.target;
   if (!t || t.tagName !== "INPUT" || t.type === "checkbox" || t.id === "pq") return;

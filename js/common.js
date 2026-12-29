@@ -53,19 +53,68 @@ function findById(list, id) {
     return x.id === id;
   })[0];
 }
+var THEMES = [
+  { id: "obsidian", name: "Obsidian Gold", bg: "#0D0D0F", accent: "#E5A93C" },
+  { id: "arcane", name: "Arcane Midnight", bg: "#0B0F17", accent: "#38BDF8" },
+  { id: "crimson", name: "Crimson Sanctum", bg: "#110C0D", accent: "#F97316" },
+  { id: "verdant", name: "Verdant Relics", bg: "#0B100E", accent: "#34D399" },
+  { id: "alabaster", name: "Warm Alabaster", bg: "#F5F3EE", accent: "#B4690E" },
+];
 function curTheme() {
   var t = document.documentElement.dataset.theme;
-  if (t === "light" || t === "dark") return t;
-  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (t === "dark") t = "obsidian";
+  else if (t === "light") t = "alabaster";
+  for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === t) return t;
+  return "obsidian";
+}
+function themeMeta(id) {
+  for (var i = 0; i < THEMES.length; i++) if (THEMES[i].id === id) return THEMES[i];
+  return THEMES[0];
+}
+function themeSwatchStyle(th) {
+  return "background:linear-gradient(135deg," + th.bg + " 50%," + th.accent + " 50%)";
+}
+function setTheme(id) {
+  var th = themeMeta(id);
+  document.documentElement.dataset.theme = th.id;
+  try {
+    localStorage.setItem("sxs-theme", th.id);
+  } catch (e) {}
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", th.bg);
+  themeUI();
+  if (typeof render === "function") render();
 }
 function themeUI() {
-  var b = document.getElementById("themeBtn");
-  if (!b) return;
-  var dark = curTheme() === "dark",
-    l = TX(dark ? "Tema terang" : "Tema gelap");
-  b.textContent = dark ? "\u2600" : "\u263e";
-  b.title = l;
-  b.setAttribute("aria-label", l);
+  var cur = curTheme(),
+    th = themeMeta(cur),
+    b = document.getElementById("themeBtn"),
+    menu = document.getElementById("themeMenu");
+  if (b) {
+    var l = TX("Tema") + ": " + th.name;
+    b.innerHTML =
+      '<span class="theme-dot" style="background:' + th.accent + '"></span>' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    b.title = l;
+    b.setAttribute("aria-label", l);
+  }
+  if (menu) {
+    menu.innerHTML = THEMES.map(function (t) {
+      return (
+        '<button type="button" role="menuitemradio" aria-checked="' +
+        (t.id === cur ? "true" : "false") +
+        '" class="theme-opt' +
+        (t.id === cur ? " on" : "") +
+        '" data-set-theme="' +
+        t.id +
+        '"><span class="theme-swatch" style="' +
+        themeSwatchStyle(t) +
+        '"></span><span>' +
+        esc(t.name) +
+        "</span></button>"
+      );
+    }).join("");
+  }
 }
 var _lastGd = gd();
 function tick() {

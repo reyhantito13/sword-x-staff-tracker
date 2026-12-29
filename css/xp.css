@@ -1,12 +1,21 @@
-﻿.xp-form-card { padding: 12px; }
+﻿.xp-form-card { padding: 14px 16px; }
+.xp-form-head {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+.xp-form-head .xp-segment {
+  margin-bottom: 0;
+  width: 200px;
+}
 .xp-form-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px 16px;
-  align-items: end;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  gap: 10px 14px;
+  align-items: start;
 }
-.xp-form-grid input { height: 40px; min-height: 40px; }
-.xp-save { justify-self: end; grid-column: 4; }
+.xp-form-grid input { height: 38px; min-height: 38px; }
+.xp-save { align-self: center; margin-top: 2px; }
 .xp-current-xp { min-width: 0; }
 .xp-segment {
   display: grid;
@@ -63,10 +72,18 @@
   display: grid;
   gap: 4px;
 }
-.xp-result-card h3 { margin: 0 0 4px; font-size: 14px; }
+.xp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.xp-result-card h3 { margin: 0; font-size: 14px; }
 .xp-result-card span,
 .xp-result-card small {
   color: var(--mu);
+  font-variant-numeric: tabular-nums;
 }
 .xp-result-card b {
   font-size: 22px;

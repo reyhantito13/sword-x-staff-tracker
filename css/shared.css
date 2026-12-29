@@ -1,15 +1,30 @@
-﻿@media (min-width: 620px) {
-  .in3.sv {
-    grid-template-columns: repeat(3, 1fr);
+﻿.in3.sv {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 12px 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--ln);
+  border-bottom: 1px solid var(--ln);
+}
+@media (max-width: 640px) {
+  .prow {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+    align-items: center;
   }
-}
-.in3 .st b {
-  display: inline;
-  font-size: 17px;
-}
-.in3 .st .mu {
-  margin-left: auto;
-  font-size: 12px;
+  .pd {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .pa {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pm {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 .tl {
   margin-top: 6px;
@@ -51,11 +66,12 @@
   display: block;
 }
 .pd {
-  width: 78px;
+  min-width: 85px;
   flex: none;
   font-size: 13px;
   font-weight: 600;
   color: var(--mu);
+  font-variant-numeric: tabular-nums;
 }
 .pm {
   flex: 1;
@@ -76,13 +92,12 @@
 .ban {
   background: var(--sf);
   border: 1px solid var(--ln);
-  border-left: 4px solid var(--ac);
   border-radius: 8px;
-  margin: 10px 0;
-  padding: 8px 12px;
+  margin: 12px 0;
+  padding: 10px 14px;
 }
 .ban.season {
-  border-left-color: var(--mu);
+  border-color: var(--ln);
 }
 #toast {
   position: fixed;

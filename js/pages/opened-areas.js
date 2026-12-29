@@ -44,7 +44,7 @@ function vTodo() {
     openedN +
     '" aria-label="' +
     TX("Progres area dibuka") +
-    '"></progress></div><div class="form zone-filters"><input type="search" id="zoneSearch" value="' +
+    '"></progress></div><div class="zone-sticky-bar"><div class="form zone-filters"><input type="search" id="zoneSearch" value="' +
     esc(ZQ) +
     '" placeholder="' +
     TX("Cari nama area, syarat, atau hadiah") +
@@ -78,6 +78,7 @@ function vTodo() {
       h += '<button class="btn o" data-a="uncheckZones">' + TX("Batalkan centang yang tampil") + "</button>";
     h += "</div>";
   }
+  h += "</div>";
   h += '<details class="zone-regions"><summary>' + TX("Progres tiap region") + "</summary>";
   regions.forEach(function (region) {
     var regionZones = openZones.filter(function (z) {

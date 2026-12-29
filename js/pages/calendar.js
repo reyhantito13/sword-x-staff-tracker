@@ -72,7 +72,7 @@ function vCal() {
     }
     h += "</div>";
   } else {
-    h += '<div class="cal cal-month">';
+    h += '<div class="cal-month-wrap"><div class="cal cal-month">';
     [TX("Sen"),TX("Sel"),TX("Rab"),TX("Kam"),TX("Jum"),TX("Sab"),TX("Min")].forEach(function(n){ h+='<div class="mu cw">'+n+"</div>"; });
     for (var i=0;i<wd;i++) h+="<div></div>";
     for (var k=1;k<=nd;k++) {
@@ -80,7 +80,7 @@ function vCal() {
       h += '<button class="cd cal-month-day' + (ds===today?" t":"") + (ds===CAL.sel?" s":"") + '" data-cal="' + ds + '"><div class="cn"><b>'+k+"</b>"+(sd>=1?' <span class="mu cal-day-num">D'+sd+"</span>":"")+"</div><div class='cal-items'>" +
         items.slice(0,3).map(function(x){ return '<i class="cal-label cal-'+x.t+' '+((x.t==="season"||x.t==="event")?"span":"")+'">'+esc(x.n)+"</i>"; }).join("")+(items.length>3?'<span class="cal-more">+'+(items.length-3)+"</span>":"")+"</div></button>";
     }
-    h += "</div>";
+    h += "</div></div>";
   }
   return h;
 }
