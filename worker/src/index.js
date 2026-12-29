@@ -1,20 +1,61 @@
-function corsHeaders(extra) {
+const MAX_SYNC_BYTES = 512 * 1024;
+const PIN_FAIL_LIMIT = 5;
+const PIN_LOCK_MS = 60 * 1000;
+const pinFailures = new Map();
+
+function corsHeaders(env, extra) {
+  const origin = (env && env.ALLOWED_ORIGIN) || "*";
   return Object.assign(
     {
-      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Origin": origin,
       "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Sync-Pin, If-None-Match",
       "Access-Control-Expose-Headers": "ETag",
+      Vary: "Origin",
     },
     extra || {},
   );
 }
 
-function jsonResponse(data, status, extraHeaders) {
+function jsonResponse(env, data, status, extraHeaders) {
   return new Response(JSON.stringify(data), {
     status: status || 200,
-    headers: corsHeaders(Object.assign({ "Content-Type": "application/json; charset=utf-8" }, extraHeaders)),
+    headers: corsHeaders(env, Object.assign({ "Content-Type": "application/json; charset=utf-8" }, extraHeaders)),
   });
+}
+
+function safeJsonParse(raw, fallback) {
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function rateLimitKey(request, syncId) {
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  return ip + ":" + syncId;
+}
+
+function isRateLimited(key) {
+  const entry = pinFailures.get(key);
+  if (!entry) return false;
+  if (Date.now() > entry.until) {
+    pinFailures.delete(key);
+    return false;
+  }
+  return entry.count >= PIN_FAIL_LIMIT;
+}
+
+function recordPinFailure(key) {
+  const now = Date.now();
+  const entry = pinFailures.get(key);
+  if (!entry || now > entry.until) {
+    pinFailures.set(key, { count: 1, until: now + PIN_LOCK_MS });
+  } else {
+    entry.count += 1;
+    entry.until = now + PIN_LOCK_MS;
+  }
 }
 
 async function sha256(text) {
@@ -29,7 +70,7 @@ async function getPublicData(env, request) {
   const version = meta ? meta.value : "0";
   const etag = '"' + version + '"';
   if (request.headers.get("If-None-Match") === etag) {
-    return new Response(null, { status: 304, headers: corsHeaders({ ETag: etag }) });
+    return new Response(null, { status: 304, headers: corsHeaders(env, { ETag: etag }) });
   }
 
   const [schedules, jobs, codes, tips] = await Promise.all([
@@ -49,7 +90,7 @@ async function getPublicData(env, request) {
     name: r.name,
     note: r.note || "",
     lv: r.lv || 0,
-    tiers: r.tiers_json ? JSON.parse(r.tiers_json) : null,
+    tiers: r.tiers_json ? safeJsonParse(r.tiers_json, null) : null,
   }));
 
   const tipsMap = {};
@@ -66,6 +107,7 @@ async function getPublicData(env, request) {
   }));
 
   return jsonResponse(
+    env,
     { version, plan, jobs: jobs.results || [], codes: codeList, tips: tipsMap },
     200,
     { ETag: etag, "Cache-Control": "public, max-age=300" },
@@ -75,9 +117,14 @@ async function getPublicData(env, request) {
 async function seedPublicData(env, request) {
   const auth = request.headers.get("Authorization") || "";
   if (!env.ADMIN_TOKEN || auth !== "Bearer " + env.ADMIN_TOKEN) {
-    return jsonResponse({ error: "Unauthorized" }, 401);
+    return jsonResponse(env, { error: "Unauthorized" }, 401);
   }
-  const body = await request.json();
+  let body;
+  try {
+    body = await request.json();
+  } catch (e) {
+    return jsonResponse(env, { error: "Invalid JSON" }, 400);
+  }
   const now = Date.now();
   const stmts = [];
 
@@ -152,16 +199,20 @@ async function seedPublicData(env, request) {
   );
 
   await env.DB.batch(stmts);
-  return jsonResponse({ ok: true, version: String(now) });
+  return jsonResponse(env, { ok: true, version: String(now) });
 }
 
 async function handlePrivateSync(env, request, syncId) {
   if (!/^[a-zA-Z0-9_-]{4,64}$/.test(syncId)) {
-    return jsonResponse({ error: "Invalid sync ID" }, 400);
+    return jsonResponse(env, { error: "Invalid sync ID" }, 400);
+  }
+  const rlKey = rateLimitKey(request, syncId);
+  if (isRateLimited(rlKey)) {
+    return jsonResponse(env, { error: "Too many failed attempts. Try again later." }, 429);
   }
   const pin = request.headers.get("X-Sync-Pin") || "";
-  if (pin.length < 4) {
-    return jsonResponse({ error: "PIN must be at least 4 characters" }, 400);
+  if (pin.length < 6) {
+    return jsonResponse(env, { error: "PIN must be at least 6 characters" }, 400);
   }
   const pinHash = await sha256(syncId + ":" + pin);
   const existing = await env.DB.prepare("SELECT pin_hash, payload_json, updated_at FROM user_sync WHERE sync_id = ?")
@@ -169,22 +220,35 @@ async function handlePrivateSync(env, request, syncId) {
     .first();
 
   if (request.method === "GET") {
-    if (!existing) return jsonResponse({ error: "Not found" }, 404);
-    if (existing.pin_hash !== pinHash) return jsonResponse({ error: "Invalid PIN" }, 403);
-    return jsonResponse({ payload: JSON.parse(existing.payload_json), updatedAt: existing.updated_at });
+    if (!existing) return jsonResponse(env, { error: "Not found" }, 404);
+    if (existing.pin_hash !== pinHash) {
+      recordPinFailure(rlKey);
+      return jsonResponse(env, { error: "Invalid PIN" }, 403);
+    }
+    pinFailures.delete(rlKey);
+    const payload = safeJsonParse(existing.payload_json, null);
+    if (!payload) return jsonResponse(env, { error: "Corrupted stored payload" }, 500);
+    return jsonResponse(env, { payload, updatedAt: existing.updated_at });
   }
 
   if (request.method === "PUT") {
     if (existing && existing.pin_hash !== pinHash) {
-      return jsonResponse({ error: "Invalid PIN" }, 403);
+      recordPinFailure(rlKey);
+      return jsonResponse(env, { error: "Invalid PIN" }, 403);
     }
-    const body = await request.json();
+    pinFailures.delete(rlKey);
+    const rawBody = await request.text();
+    if (rawBody.length > MAX_SYNC_BYTES) {
+      return jsonResponse(env, { error: "Payload too large" }, 413);
+    }
+    const body = safeJsonParse(rawBody, null);
     if (!body || !body.payload || typeof body.payload !== "object") {
-      return jsonResponse({ error: "Invalid payload" }, 400);
+      return jsonResponse(env, { error: "Invalid payload" }, 400);
     }
     if (existing && !body.force && (body.expectedUpdatedAt == null || existing.updated_at > body.expectedUpdatedAt)) {
       return jsonResponse(
-        { error: "Conflict", serverUpdatedAt: existing.updated_at, payload: JSON.parse(existing.payload_json) },
+        env,
+        { error: "Conflict", serverUpdatedAt: existing.updated_at, payload: safeJsonParse(existing.payload_json, null) },
         409,
       );
     }
@@ -194,22 +258,22 @@ async function handlePrivateSync(env, request, syncId) {
     )
       .bind(syncId, pinHash, JSON.stringify(body.payload), now)
       .run();
-    return jsonResponse({ ok: true, updatedAt: now });
+    return jsonResponse(env, { ok: true, updatedAt: now });
   }
 
-  return jsonResponse({ error: "Method not allowed" }, 405);
+  return jsonResponse(env, { error: "Method not allowed" }, 405);
 }
 
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: corsHeaders() });
+      return new Response(null, { status: 204, headers: corsHeaders(env) });
     }
     const url = new URL(request.url);
     const path = url.pathname;
 
     if (path === "/api/health" && request.method === "GET") {
-      return jsonResponse({ ok: true, time: Date.now() });
+      return jsonResponse(env, { ok: true, time: Date.now() });
     }
     if (path === "/api/public" && request.method === "GET") {
       return getPublicData(env, request);
@@ -221,6 +285,6 @@ export default {
     if (syncMatch) {
       return handlePrivateSync(env, request, decodeURIComponent(syncMatch[1]));
     }
-    return jsonResponse({ error: "Not found" }, 404);
+    return jsonResponse(env, { error: "Not found" }, 404);
   },
 };

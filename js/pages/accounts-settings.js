@@ -163,6 +163,74 @@ function vSetup() {
 }
 var QEDIT = null;
 
+function taskManagerSectionHtml(weekly) {
+  var list = (weekly ? S.weeklyTasks : S.dailyTasks) || [],
+    kind = weekly ? "weekly" : "daily",
+    title = weekly ? "Weekly checklist" : "Daily checklist";
+  function scopeHtml(prefix, accs) {
+    var all = !Array.isArray(accs);
+    return (
+      '<div class="tm-scope" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px">' +
+      '<label class="compare-chip"><input type="radio" name="' + prefix + '_scope" value="all"' + (all ? " checked" : "") + ' data-tm-scope="' + prefix + '"> ' + TX("Semua akun") + "</label>" +
+      '<label class="compare-chip"><input type="radio" name="' + prefix + '_scope" value="sel"' + (!all ? " checked" : "") + ' data-tm-scope="' + prefix + '"> ' + TX("Akun dipilih") + "</label>" +
+      (!all
+        ? '<div class="compare-account-options" style="width:100%;margin-top:4px">' +
+          S.accounts
+            .map(function (a) {
+              var on = accs.indexOf(a.id) >= 0;
+              return (
+                '<label class="compare-chip"><input type="checkbox" data-tm-acc="' + prefix + '" value="' + esc(a.id) + '"' + (on ? " checked" : "") + "> " + esc(a.name) + "</label>"
+              );
+            })
+            .join("") +
+          "</div>"
+        : "") +
+      "</div>"
+    );
+  }
+  return (
+    '<div style="margin-top:12px"><div class="mu" style="font-weight:600;margin-bottom:6px">' + TX(title) + "</div>" +
+    (list.length
+      ? list
+          .map(function (t) {
+            var p = "tm_" + kind + "_" + esc(t.id);
+            return (
+              '<div class="row" style="flex-direction:column;align-items:stretch;gap:4px">' +
+              '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">' +
+              '<input type="text" id="' + p + '_name" value="' + esc(TX(t.name)) + '" aria-label="' + TX("Nama") + '" style="flex:1 1 160px">' +
+              (weekly ? "" : '<input type="time" id="' + p + '_time" value="' + esc(t.time || "") + '" style="width:120px">') +
+              '<button class="ib" data-a="saveTaskMgr" data-id="' + esc(t.id) + '" data-wk="' + (weekly ? 1 : 0) + '" title="' + TX("Simpan") + '" aria-label="' + TX("Simpan") + '">✓</button>' +
+              '<button class="ib" data-a="delTaskMgr" data-id="' + esc(t.id) + '" data-wk="' + (weekly ? 1 : 0) + '" title="' + TX("Hapus") + '" aria-label="' + TX("Hapus") + '">🗑</button>' +
+              "</div>" +
+              scopeHtml(p, t.accs) +
+              "</div>"
+            );
+          })
+          .join("")
+      : '<div class="empty">' + TX("Belum ada data.") + "</div>") +
+    '<div class="form" style="margin-top:8px;align-items:center"><input type="text" id="tm_new_' + kind + '_name" placeholder="' + TX(weekly ? "Tambah weekly task" : "Tambah daily task") + '">' +
+    (weekly ? "" : '<input type="time" id="tm_new_' + kind + '_time" style="width:120px">') +
+    '<button class="btn" data-a="addTaskMgr" data-wk="' + (weekly ? 1 : 0) + '">' + TX("Tambah") + "</button></div>" +
+    '<div class="mu" style="font-size:12px">' + TX("Task baru otomatis berlaku untuk semua akun; pilih akun tertentu di atas bila hanya untuk sebagian akun.") + "</div></div>"
+  );
+}
+function taskManagerHtml() {
+  return (
+    '<div class="task-mgr-grid"><section class="box" id="taskManagerDailyBox" style="padding:12px"><b>' +
+    TX("Atur Daily") +
+    '</b><p class="mu" style="margin:4px 0 8px">' +
+    TX("Pilih apakah setiap task berlaku untuk semua akun atau hanya akun tertentu.") +
+    "</p>" +
+    taskManagerSectionHtml(false) +
+    '</section><section class="box" id="taskManagerWeeklyBox" style="padding:12px"><b>' +
+    TX("Atur Weekly") +
+    '</b><p class="mu" style="margin:4px 0 8px">' +
+    TX("Pilih apakah setiap task berlaku untuk semua akun atau hanya akun tertentu.") +
+    "</p>" +
+    taskManagerSectionHtml(true) +
+    "</section></div>"
+  );
+}
 function vSet() {
   return (
     "<h2>" +
@@ -172,6 +240,7 @@ function vSet() {
     ' style="width:20px;height:20px"><span class="t">' +
     TX("Tampilkan strategi stamina GTH di kartu hari") +
     "</span></label>" +
+    taskManagerHtml() +
     (typeof SxsSync !== "undefined" ? SxsSync.panel() : "")
   );
 }

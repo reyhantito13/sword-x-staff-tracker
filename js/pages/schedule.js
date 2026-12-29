@@ -203,7 +203,7 @@ function jobRow(j) {
   );
 }
 function jobSection(open) {
-  var l = S.jobs.slice().sort(function (a, b) {
+  var l = (S.jobs || []).slice().sort(function (a, b) {
     return (a.day || 1e9) - (b.day || 1e9);
   });
   var head =

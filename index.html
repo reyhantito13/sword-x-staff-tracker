@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1f6f78" />
+    <meta name="theme-color" content="#0d9488" />
     <meta
       name="description"
       content="Sword x Staff progression tracker: daily CP, level, Dawnium, schedules, gift codes, and to-dos."
     />
     <title>Sword x Staff Progression</title>
     <link rel="icon" type="image/svg+xml" href="icon.svg" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="stylesheet" href="css/base.css" />
     <link rel="stylesheet" href="css/opened-areas.css" />
@@ -30,7 +31,7 @@
   <body>
     <main>
       <div class="top">
-        <button type="button" class="hbtn nav-toggle" id="navToggle" aria-label="Open navigation" aria-controls="tabs" aria-expanded="false">☰</button>
+        <button type="button" class="hbtn o nav-toggle" id="navToggle" aria-label="Open navigation" aria-controls="tabs" aria-expanded="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg></button>
         <h1 id="pageTitle">Progress</h1>
         <span class="lg" role="group" aria-label="Language"
           ><button data-lang="en" class="on" aria-pressed="true">EN</button
@@ -60,6 +61,7 @@
       <div class="accs" id="accs"></div>
       <div id="view"></div>
       <div id="toast" role="status" aria-live="polite"></div>
+      <button type="button" id="backTopBtn" class="back-top" aria-label="Back to top" title="Back to top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg></button>
     </main>
     <script src="js/i18n.js"></script>
     <script src="js/common.js"></script>
@@ -81,5 +83,10 @@
     <script src="js/sync.js"></script>
     <script src="js/daily-alert.js"></script>
     <script src="js/intro.js"></script>
+    <script>
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(function () {});
+      }
+    </script>
   </body>
 </html>

@@ -17,8 +17,9 @@ var SxsSync = (function () {
     } catch (e) {}
   }
 
-  function baseUrl() {
-    return String(loadCfg().url || SYNC_API_URL || "")
+  function baseUrl(cfg) {
+    var c = cfg || loadCfg();
+    return String(c.url || SYNC_API_URL || "")
       .trim()
       .replace(/\/+$/, "");
   }
@@ -243,6 +244,7 @@ var SxsSync = (function () {
         "Setelah itu perubahan terkirim otomatis, dan data terbaru diambil saat aplikasi dibuka.",
         "Jika muncul konflik, pilih Unduh dari cloud atau Timpa data cloud.",
         "Pakai Sync ID dan PIN yang sulit ditebak, dan jangan bagikan ke orang lain.",
+        "PIN disimpan di localStorage browser ini; jangan gunakan PIN akun penting lain.",
       ]
         .map(function (t) {
           return "<li>" + TX(t) + "</li>";

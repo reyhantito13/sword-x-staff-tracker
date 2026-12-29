@@ -1,4 +1,65 @@
-﻿.prog-toolbar {
+﻿.prog-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+.prog-main-left,
+.prog-main-right {
+  min-width: 0;
+}
+.prog-main-right {
+  position: sticky;
+  top: 12px;
+}
+.prog-main-right .trend-box {
+  margin: 0;
+  padding: 10px;
+}
+.prog-main-right .trend-svg {
+  height: 150px;
+  max-height: 150px;
+}
+@media (max-width: 960px) {
+  .prog-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .prog-main-right {
+    position: static;
+  }
+}
+.prog-season-day {
+  margin-left: 16px;
+  position: relative;
+  padding-right: 40px;
+}
+.prog-float-arrow {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--primary-soft-border);
+  background: var(--surface);
+  color: var(--primary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  padding: 0;
+}
+.prog-float-arrow:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+@media (max-width: 767px) {
+  .prog-season-day {
+    margin-left: 6px;
+    padding-right: 36px;
+  }
+}
+.prog-toolbar {
   display: flex;
   align-items: end;
   gap: 8px;
@@ -14,6 +75,67 @@
 .prog-change { display:inline-block; margin-left:6px; color:var(--text-muted); font-size:12px; }
 .prog-change.gain { color:var(--ok); }
 .prog-info { display:flex; flex-wrap:wrap; gap:8px 16px; margin:8px 0 12px; color:var(--text-muted); font-size:13px; }
+.prog-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+.prog-main-left,
+.prog-main-right {
+  min-width: 0;
+}
+.prog-main-right {
+  position: sticky;
+  top: 12px;
+}
+.prog-main-right .trend-box {
+  margin: 0;
+  padding: 10px;
+}
+.prog-main-right .trend-svg {
+  height: 150px;
+  max-height: 150px;
+}
+@media (max-width: 960px) {
+  .prog-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .prog-main-right {
+    position: static;
+  }
+}
+.prog-season-day {
+  margin-left: 16px;
+  position: relative;
+  padding-right: 40px;
+}
+.prog-float-arrow {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--primary-soft-border);
+  background: var(--surface);
+  color: var(--primary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  padding: 0;
+}
+.prog-float-arrow:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+@media (max-width: 767px) {
+  .prog-season-day {
+    margin-left: 6px;
+    padding-right: 36px;
+  }
+}
 .prog-toolbar { align-items:center; flex-wrap:wrap; }
 .prog-view-switch { display:flex; gap:4px; }
 .prog-trend-wrapper { position:relative; z-index:0; }
@@ -24,9 +146,70 @@
 .prog-trend-wrapper .trend-box:not([open]) .form,
 .prog-trend-wrapper .trend-box:not([open]) .trend-svg,
 .prog-trend-wrapper .trend-box:not([open]) .trend-leg { display:none; }
+.prog-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+.prog-main-left,
+.prog-main-right {
+  min-width: 0;
+}
+.prog-main-right {
+  position: sticky;
+  top: 12px;
+}
+.prog-main-right .trend-box {
+  margin: 0;
+  padding: 10px;
+}
+.prog-main-right .trend-svg {
+  height: 150px;
+  max-height: 150px;
+}
+@media (max-width: 960px) {
+  .prog-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .prog-main-right {
+    position: static;
+  }
+}
+.prog-season-day {
+  margin-left: 16px;
+  position: relative;
+  padding-right: 40px;
+}
+.prog-float-arrow {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--primary-soft-border);
+  background: var(--surface);
+  color: var(--primary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  padding: 0;
+}
+.prog-float-arrow:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+@media (max-width: 767px) {
+  .prog-season-day {
+    margin-left: 6px;
+    padding-right: 36px;
+  }
+}
 .prog-toolbar { position:relative; z-index:2; margin-top:16px; }
 .prog-table-wrap { overflow-x:hidden; }
-.prog-table { width:100%; border-collapse:collapse; font-size:13px; }
+.prog-table { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
 .prog-table th,.prog-table td { border-bottom:1px solid var(--border); padding:8px; text-align:left; }
 .prog-table .prog-today { background:var(--surface-2); }
 .prog-empty-row { color:var(--text-muted); text-align:center; }
@@ -173,7 +356,6 @@
   padding:0;
 }
 .prog-toggle-marker:hover { background:transparent; }
-.prog-season-day { margin-left:32px; }
 .prog-season-card.collapsed .prog-season-ban { border-bottom:0; }
 .prog-day-link { border:0; background:transparent; color:var(--text); padding:0; cursor:pointer; }
 .prog-day-sheet { max-width:620px; }
@@ -183,7 +365,7 @@
   .prog-season-ban-content { display:inline-grid; padding-right:0; max-width:100%; }
   .prog-season-ban .prog-show-future { position:static; transform:none; display:inline-flex; margin-top:8px; }
   .prog-table th,.prog-table td { padding:6px 4px; }
-  .prog-toolbar select { max-width:150px; }
+  .prog-toolbar select { max-width:none; flex:1 1 140px; }
   .prog-trend-wrapper .trend-svg { height:200px; }
 }
 .prog-side-label {
@@ -256,7 +438,68 @@
   white-space: nowrap;
 }
 @media (max-width: 640px) {
-  .prog-toolbar {
+  .prog-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  align-items: start;
+}
+.prog-main-left,
+.prog-main-right {
+  min-width: 0;
+}
+.prog-main-right {
+  position: sticky;
+  top: 12px;
+}
+.prog-main-right .trend-box {
+  margin: 0;
+  padding: 10px;
+}
+.prog-main-right .trend-svg {
+  height: 150px;
+  max-height: 150px;
+}
+@media (max-width: 960px) {
+  .prog-main-grid {
+    grid-template-columns: 1fr;
+  }
+  .prog-main-right {
+    position: static;
+  }
+}
+.prog-season-day {
+  margin-left: 16px;
+  position: relative;
+  padding-right: 40px;
+}
+.prog-float-arrow {
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid var(--primary-soft-border);
+  background: var(--surface);
+  color: var(--primary);
+  display: inline-grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  padding: 0;
+}
+.prog-float-arrow:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+@media (max-width: 767px) {
+  .prog-season-day {
+    margin-left: 6px;
+    padding-right: 36px;
+  }
+}
+.prog-toolbar {
     align-items: stretch;
     flex-wrap: wrap;
   }

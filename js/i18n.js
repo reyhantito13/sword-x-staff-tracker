@@ -38,6 +38,40 @@ var EN = {
   "Tutup": "Close",
   "Next level": "Next level",
   "Target level": "Target level",
+  "XP tersisa": "XP left",
+  Month: "Month",
+  Agenda: "Agenda",
+  Tabel: "Table",
+  Kartu: "Cards",
+  Selisih: "Diff",
+  "Isi data hari ini": "Log today",
+  Perbarui: "Update",
+  Harian: "Daily",
+  Perencanaan: "Planning",
+  Sistem: "System",
+  "Tutup menu": "Close menu",
+  "Data tersimpan di browser ini.": "Saved in this browser.",
+  "Weekly minggu ini": "This week's weeklies",
+  "Weekly semua akun selesai ✓": "All accounts' weeklies done ✓",
+  Berlangsung: "Ongoing",
+  "Ke Day 1": "Jump to Day 1",
+  "Ke hari ini": "Jump to today",
+  "Atur Daily & Weekly": "Manage Daily & Weekly",
+  "Atur Daily": "Manage Daily",
+  "Atur Weekly": "Manage Weekly",
+  "Pilih apakah setiap task berlaku untuk semua akun atau hanya akun tertentu.":
+    "Choose whether each task applies to all accounts or only selected accounts.",
+  "Akun dipilih": "Selected accounts",
+  "Task baru otomatis berlaku untuk semua akun; pilih akun tertentu di atas bila hanya untuk sebagian akun.":
+    "New tasks apply to all accounts by default; pick specific accounts above if needed.",
+  "Anda sedang melihat data contoh.": "You are viewing demo data.",
+  "+ Buat akun saya": "+ Create my account",
+  "Atur sisa energi T5 dan rencana klaim mingguan Grand Treasure Hunt.":
+    "Track your T5 energy and plan weekly Grand Treasure Hunt claims.",
+  "Hitung estimasi waktu naik level dari Bed XP/jam.":
+    "Estimate level-up time from your Bed XP/hour rate.",
+  "Data browser rusak dan dicadangkan; aplikasi dimulai ulang.":
+    "Browser data was corrupted and backed up; app restarted.",
   "Save & update": "Save & update",
   "Refresh actual data": "Refresh actual data",
   "Isi Bed XP/jam untuk melihat estimasi waktu": "Enter Bed XP/hour to see time estimates",
@@ -708,10 +742,7 @@ function langUI() {
     b.setAttribute("aria-pressed", b.dataset.lang === LANG ? "true" : "false");
   });
   var note = document.getElementById("lsnote");
-  if (note)
-    note.textContent = TX(
-      "Data disimpan di local storage browser ini, sehingga tidak ikut berpindah antar perangkat atau browser.",
-    );
+  if (note) note.textContent = TX("Data tersimpan di browser ini.");
 }
 function setLang(v) {
   LANG = v === "id" ? "id" : "en";

@@ -268,7 +268,7 @@ function progCalendarHtml(a) {
   return h;
 }
 function progLastAtOrBefore(a, f, day) {
-  var logs = S.log[a] || {};
+  var logs = (S.log || {})[a] || {};
   for (var d = day; d >= 1; d--) {
     var v = logs[d] && logs[d][f];
     if (v != null && v !== "") return v;
@@ -301,7 +301,7 @@ function progChange(a, f, day) {
   return f === "lv" ? +cur - +prev : pn(cur) - pn(prev);
 }
 function progLastDayAtOrBefore(a, f, day) {
-  var logs = S.log[a] || {};
+  var logs = (S.log || {})[a] || {};
   for (var d = day; d >= 1; d--) {
     var v = logs[d] && logs[d][f];
     if (v != null && v !== "") return d;
@@ -368,17 +368,17 @@ function vProg() {
     nj = (S.jobs||[]).filter(function(j){return j.day>td;}).sort(function(x,y){return x.day-y.day;})[0],
     cs = (S.plan||[]).filter(function(p){return p.type==="season" && p.day<=td && (p.end>=p.day?td<=p.end:td===p.day);})[0],
     change = function(v){ return v==null?"":' <small class="prog-change'+(v>0?" gain":"")+'">'+(v>0?"+":"")+ (typeof v==="number" ? fmt(v) : v)+"</small>"; };
-  var h='<div class="prog-summary"><div class="st"><b>'+ (td<1?"-":td)+'</b><span class="mu">'+TX("Hari server")+'</span></div>'+
+  var h = demoBannerHtml() + '<div class="prog-summary"><div class="st"><b>'+ (td<1?"-":td)+'</b><span class="mu">'+TX("Hari server")+'</span></div>'+
     '<div class="st"><b>'+ (lv==null?"":esc(lv))+change(lv7)+'</b><span class="mu">'+TX("Level")+'</span></div>'+
     '<div class="st"><b>'+ (cp==null?"":esc(fmt(cp)))+change(cp7)+'</b><span class="mu">CP</span></div>'+
     '<div class="st"><b>'+ (dw==null?"":esc(fmt(dw)))+change(dw7)+'</b><span class="mu">Dawnium</span></div></div>';
   h+='<div class="prog-info"><span>'+TX("Region berikutnya")+': <b>'+ (nx?esc(nx.name)+" (Day "+nx.day+")":TX("Tidak ada"))+'</b></span><span>'+TX("Job change")+': <b>'+ (nj?esc(nj.name)+" (Day "+nj.day+")":TX("Tidak ada"))+'</b></span><span>'+TX("Season aktif")+': <b>'+ (cs?esc(cs.name):TX("Tidak ada"))+"</b></span></div>";
-  h+='<div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div>";
-  h+='<div class="prog-toolbar"><div class="prog-view-switch"><button class="btn '+(PROGVIEW==="table"? "":"o")+'" data-a="progView" data-view="table">Tabel</button><button class="btn '+(PROGVIEW==="cards"? "":"o")+'" data-a="progView" data-view="cards">'+TX("Kartu")+'</button></div>'+
+  h+='<div class="prog-toolbar"><div class="prog-view-switch"><button class="btn '+(PROGVIEW==="cards"? "":"o")+'" data-a="progView" data-view="cards">'+TX("Kartu")+'</button><button class="btn '+(PROGVIEW==="table"? "":"o")+'" data-a="progView" data-view="table">'+TX("Tabel")+'</button></div>'+
     '<select id="progSeasonFilter"><option value="all"'+(TRENDSEASON==="all"?' selected': "")+'>'+TX("Semua season")+'</option>'+(S.plan||[]).filter(function(p){return p.type==="season";}).map(function(p){return '<option value="'+esc(p.id)+'"'+(TRENDSEASON===p.id?' selected': '')+'>'+esc(p.name)+"</option>";}).join("")+'</select>' +
     '<select id="progSort" aria-label="' + TX("Urutan Day") + '"><option value="desc"' +(PROGSORT==="desc"?" selected":"")+">"+TX("Day terbesar")+'</option><option value="asc"' +(PROGSORT==="asc"?" selected":"")+">"+TX("Day terkecil")+"</option></select>" +
     '<button class="ib" data-a="goto">'+TX("Hari ini")+'</button><input class="s" id="jd" type="number" min="1" placeholder="Day"><button class="ib" data-a="jump">→</button>'+
     '<button class="btn" data-a="fillToday">'+TX("Isi data hari ini")+'</button></div>';
+  h+='<div class="prog-main-grid"><div class="prog-main-left">';
   var sd=a.start?Math.max(1,diff(a.created,a.start)+1):1, from=Math.max(sd,td-60);
   if(PROGVIEW==="cards"){
     h+='<div class="prog-cards">';
@@ -418,11 +418,26 @@ function vProg() {
         if(active&&PROGFUTURESEASONS[g.id]) for(var d=td+1;d<=g.end;d++) ds.push(d);
       }
       if(PROGSORT==="asc") ds.sort(function(x,y){return x-y;}); else ds.sort(function(x,y){return y-x;});
-      ds.forEach(function(d){ h+='<div class="prog-season-day">'+dayRow(a,d,td)+"</div>"; });
+      ds.forEach(function(d){
+        var arrow = "";
+        if (td > 1 && d === td) {
+          var downSvg = PROGSORT === "desc"
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>';
+          arrow = '<button type="button" class="prog-float-arrow" data-a="jumpDay1" title="' + TX("Ke Day 1") + '" aria-label="' + TX("Ke Day 1") + '">' + downSvg + "</button>";
+        } else if (td > 1 && d === 1) {
+          var upSvg = PROGSORT === "desc"
+            ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>'
+            : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>';
+          arrow = '<button type="button" class="prog-float-arrow" data-a="goto" title="' + TX("Ke hari ini") + '" aria-label="' + TX("Ke hari ini") + '">' + upSvg + "</button>";
+        }
+        h+='<div class="prog-season-day">'+dayRow(a,d,td)+arrow+"</div>";
+      });
       h+="</details>";
     });
     h+="</div>";
   } else h+=progTableHtml(a,td);
+  h+='</div><aside class="prog-main-right"><div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div></aside></div>";
   h+='<details class="xp-upcoming prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + "</h3></summary>";
   h+='<div class="xp-target-list">' +
     (function () {

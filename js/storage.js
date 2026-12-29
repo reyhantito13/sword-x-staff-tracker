@@ -58,28 +58,57 @@ function def() {
   };
 }
 
+var _sxsCorruptRecovered = false;
 try {
-  S = JSON.parse(localStorage.getItem(K));
-} catch (e) {}
-if (!S || !S.accounts) {
+  var rawStored = localStorage.getItem(K);
+  if (rawStored) S = JSON.parse(rawStored);
+} catch (e) {
+  _sxsCorruptRecovered = true;
+  try {
+    if (rawStored) localStorage.setItem(K + "-corrupt-backup", rawStored);
+  } catch (e2) {}
+}
+if (!S || !Array.isArray(S.accounts) || !S.accounts.length) {
   S = SEED && SEED.accounts ? JSON.parse(JSON.stringify(SEED)) : def();
   try {
     var o = JSON.parse(localStorage.getItem("sxs-tracker-v1"));
-    if (o && o.accounts) {
+    if (o && Array.isArray(o.accounts) && o.accounts.length) {
       S.accounts = o.accounts;
-      S.log = {};
-      S.cval = {};
-      S.zoneOpened = {};
+      S.log = o.log && typeof o.log === "object" ? o.log : {};
+      S.cval = o.cval && typeof o.cval === "object" ? o.cval : {};
+      S.zoneOpened = o.zoneOpened && typeof o.zoneOpened === "object" ? o.zoneOpened : {};
       S.sel = S.accounts[0].id;
     }
   } catch (e) {}
 }
 
 function migrate() {
-  (S.accounts || []).forEach(function (a) {
+  if (!Array.isArray(S.accounts) || !S.accounts.length) {
+    S.accounts = def().accounts;
+  }
+  S.accounts.forEach(function (a, idx) {
+    if (!a.id) a.id = "a" + (idx + 1);
+    if (!a.created || isNaN(Date.parse(a.created))) a.created = gd();
     if (a.id === "demo" && (a.name === "Demo Account" || a.name === "Akun Demo")) a.name = "Han";
     if (a.id === "demo" && (a.server === "Demo Server" || a.server === "Server Demo")) a.server = "";
   });
+  if (!S.accounts.some(function (x) { return x.id === S.sel; })) {
+    S.sel = S.accounts[0].id;
+  }
+  S.plan = Array.isArray(S.plan) ? S.plan : [];
+  S.jobs = Array.isArray(S.jobs) ? S.jobs : [];
+  S.codes = Array.isArray(S.codes) ? S.codes : [];
+  S.todo = Array.isArray(S.todo) ? S.todo : [];
+  S.log = S.log && typeof S.log === "object" ? S.log : {};
+  S.cval = S.cval && typeof S.cval === "object" ? S.cval : {};
+  S.zoneOpened = S.zoneOpened && typeof S.zoneOpened === "object" ? S.zoneOpened : {};
+  S.xp = S.xp && typeof S.xp === "object" ? S.xp : {};
+  S.gth = S.gth && typeof S.gth === "object" ? S.gth : {};
+  S.gthGot = S.gthGot && typeof S.gthGot === "object" ? S.gthGot : {};
+  S.dailyDone = S.dailyDone && typeof S.dailyDone === "object" ? S.dailyDone : {};
+  S.weeklyDone = S.weeklyDone && typeof S.weeklyDone === "object" ? S.weeklyDone : {};
+  S.guildTool = S.guildTool && typeof S.guildTool === "object" ? S.guildTool : {};
+  S.allHidden = S.allHidden && typeof S.allHidden === "object" ? S.allHidden : {};
   S.seasonStarts = S.seasonStarts || {};
   S.guildClash = S.guildClash && typeof S.guildClash === "object" ? S.guildClash : JSON.parse(JSON.stringify(GUILD_CLASH_DEFAULT));
   S.guildClash.weekdays = GUILD_CLASH_DEFAULT.weekdays.slice();

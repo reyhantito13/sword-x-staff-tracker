@@ -137,62 +137,83 @@ function guildToolHtml(a) {
     return '<label class="mu">' + label + ' <input type="number" inputmode="numeric" min="0" max="' + max + '" id="gt_' + key + "_" + id +
       '" value="' + value + '" style="width:70px"></label> ';
   }
-  return html + '<div class="row">' + input("d", TX("hari"), d, 7) + input("h", TX("jam"), h, 23) + input("m", TX("menit"), m, 59) +
+  return html + '<div class="row" style="flex-wrap:wrap">' + input("d", TX("hari"), d, 7) + input("h", TX("jam"), h, 23) + input("m", TX("menit"), m, 59) +
     '<button class="ib" data-a="gtSave" data-id="' + id + '">✓</button></div>';
 }
-// Today's daily tasks for every account in one table.
-var OVDONE_OPEN = false;
-function dailyOverviewHtml() {
+// Today's daily and weekly tasks for every account in compact tables.
+var OVDONE_OPEN = false,
+  WKDONE_OPEN = false;
+function taskAppliesToAcc(t, accId) {
+  return !Array.isArray(t.accs) || t.accs.indexOf(accId) >= 0;
+}
+function overviewBoxHtml(weekly) {
   var day = new Date(gd() + "T00:00:00Z").getUTCDay(),
-    tasks = (S.dailyTasks || []).filter(function (t) {
-      return !t.days || t.days.indexOf(day) >= 0;
-    }),
     accounts = S.accounts.filter(function (a) {
       return diff(a.created, gd()) + 1 >= 1;
+    }),
+    tasks = ((weekly ? S.weeklyTasks : S.dailyTasks) || []).filter(function (t) {
+      if (!weekly && t.days && t.days.indexOf(day) < 0) return false;
+      return accounts.some(function (a) { return taskAppliesToAcc(t, a.id); });
     });
   if (!tasks.length || !accounts.length) return "";
   var maps = accounts.map(function (a) {
-      return dailyDoneMap(a.id);
+      return dailyDoneMap(a.id, weekly);
     }),
-    counts = maps.map(function (m) {
+    totals = accounts.map(function (a) {
+      return tasks.filter(function (t) { return taskAppliesToAcc(t, a.id); }).length;
+    }),
+    counts = maps.map(function (m, i) {
       return tasks.filter(function (t) {
-        return !!m[t.id];
+        return taskAppliesToAcc(t, accounts[i].id) && !!m[t.id];
       }).length;
     }),
-    allDone = counts.every(function (c) {
-      return c === tasks.length;
+    allDone = counts.every(function (c, i) {
+      return c === totals[i];
     }),
-    hidden = allDone ? !OVDONE_OPEN : !!S.ovHidden,
+    hidden = allDone
+      ? !(weekly ? WKDONE_OPEN : OVDONE_OPEN)
+      : !!(weekly ? S.wkOvHidden : S.ovHidden),
     tip = TX(hidden ? "Tampilkan detail" : "Sembunyikan detail"),
+    title = weekly
+      ? TX(allDone ? "Weekly semua akun selesai ✓" : "Weekly minggu ini")
+      : TX(allDone ? "Daily semua akun selesai ✓" : "Daily hari ini"),
     html =
-      '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><b>' +
-      TX(allDone ? "Daily semua akun selesai ✓" : "Daily hari ini") +
-      '</b><button class="ib" data-a="toggleOverview" data-done="' + (allDone ? 1 : 0) + '" title="' + tip + '" aria-label="' + tip +
-      '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button></div>";
+      '<div class="box ov-box"><div class="dh" style="gap:12px"><b>' +
+      title +
+      '</b><div style="display:flex;gap:4px"><button class="ib" data-a="openTaskMgr" data-wk="' + (weekly ? 1 : 0) + '" title="' + TX(weekly ? "Atur Weekly" : "Atur Daily") + '" aria-label="' + TX(weekly ? "Atur Weekly" : "Atur Daily") + '">⚙</button><button class="ib" data-a="toggleOverview" data-wk="' + (weekly ? 1 : 0) + '" data-done="' + (allDone ? 1 : 0) + '" title="' + tip + '" aria-label="' + tip +
+      '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button></div></div>";
   if (hidden) return html + "</div>";
-  var first = "position:sticky;left:0;background:var(--surface);text-align:left;padding:4px 8px 4px 0;min-width:130px",
-    cell = "text-align:center;padding:4px 8px;white-space:nowrap";
-  html += '<div id="ov_scroll" style="overflow-x:auto"><table style="border-collapse:collapse;width:100%"><thead><tr><th style="' + first + '"></th>' +
+  var first = "position:sticky;left:0;background:var(--surface);text-align:left;padding-left:0;max-width:210px",
+    cell = "text-align:center;white-space:nowrap";
+  html += '<div id="' + (weekly ? "wk_ov_scroll" : "ov_scroll") + '" style="overflow-x:auto"><table class="ov-table"><thead><tr><th style="' + first + '"></th>' +
     accounts.map(function (a) {
       return '<th style="' + cell + '">' + esc(a.name) + "</th>";
     }).join("") + "</tr></thead><tbody>";
   html += tasks.map(function (t) {
     return '<tr><th scope="row" style="' + first + ';font-weight:400">' + esc(TX(t.name)) + "</th>" +
       accounts.map(function (a, i) {
-        return '<td style="' + cell + '"><label style="display:block;padding:4px"><input type="checkbox" data-daily-done="' + esc(t.id) +
+        if (!taskAppliesToAcc(t, a.id)) return '<td class="mu" style="' + cell + '">—</td>';
+        return '<td style="' + cell + '"><label><input type="checkbox" data-daily-done="' + esc(t.id) +
+          (weekly ? '" data-wk="1' : "") +
           '" data-ac="' + esc(a.id) + '" aria-label="' + esc(a.name + " - " + TX(t.name)) + '"' + (maps[i][t.id] ? " checked" : "") + "></label></td>";
       }).join("") + "</tr>";
   }).join("");
   html += '<tr><th scope="row" class="mu" style="' + first + '">' + TX("Selesai") + "</th>" +
-    counts.map(function (c) {
-      return '<td class="mu" style="' + cell + '">' + c + "/" + tasks.length + "</td>";
+    counts.map(function (c, i) {
+      return '<td class="mu" style="' + cell + '">' + c + "/" + totals[i] + "</td>";
     }).join("") + "</tr>";
   return html + "</tbody></table></div></div>";
+}
+function dailyOverviewHtml() {
+  var d = overviewBoxHtml(false),
+    w = overviewBoxHtml(true);
+  if (!d && !w) return "";
+  return '<div class="ov-wrap">' + d + w + "</div>";
 }
 function dailyChecklistHtml(a, weekly) {
   var day = new Date(gd() + "T00:00:00Z").getUTCDay(),
     tasks = ((weekly ? S.weeklyTasks : S.dailyTasks) || []).filter(function (t) {
-      return !t.days || t.days.indexOf(day) >= 0;
+      return taskAppliesToAcc(t, a.id) && (weekly || !t.days || t.days.indexOf(day) >= 0);
     }),
     doneMap = dailyDoneMap(a.id, weekly),
     key = (weekly ? "w:" : "") + a.id,
@@ -320,12 +341,22 @@ function pushTodo(accId, text, region, tool) {
     tool: tool || guessTool(text),
   });
 }
-function revealDay(day) {
+function revealDay(day, block) {
   var t = Math.max(tdOf(), 0);
   if (day > t + Math.max(S.ahead, 14)) S.ahead = day - t;
   if (day < t - 30 - (S.more || 0)) S.more = t - day;
   OPEN[day] = true;
+  (S.plan || []).forEach(function (p) {
+    if (p.type !== "season") return;
+    var end = p.end >= p.day ? p.end : t;
+    if (day >= p.day && day <= end) {
+      PROGSEASONCOLLAPSED[/Pre[- ]?Season/i.test(p.name || "") ? "pre" : p.id] = false;
+    }
+  });
+  var firstSeason = (S.plan || []).filter(function (p) { return p.type === "season" && !/Pre[- ]?Season/i.test(p.name || ""); }).sort(function (x, y) { return x.day - y.day; })[0];
+  if (!firstSeason || day < firstSeason.day) PROGSEASONCOLLAPSED.pre = false;
   SCRT = "day" + day;
+  SCRT_BLOCK = block || "start";
 }
 function restoreFromJson(raw) {
   try {
@@ -405,10 +436,10 @@ function save(skipSync) {
   }
 }
 function acc() {
-  return findById(S.accounts, S.sel) || S.accounts[0];
+  return findById(S.accounts, S.sel) || (S.accounts && S.accounts[0]) || { id: "", name: "", created: gd() };
 }
 function L(a, d) {
-  return (S.log[a] || {})[d] || {};
+  return ((S.log || {})[a] || {})[d] || {};
 }
 // A newly recorded level for today restarts the XP estimate from that level.
 function syncXpLevel(accId, day, lv) {
@@ -433,7 +464,7 @@ function setL(a, d, f, v) {
   S.log[a][d][f] = v;
 }
 function last(a, f) {
-  var l = S.log[a] || {},
+  var l = (S.log || {})[a] || {},
     r = null;
   Object.keys(l)
     .map(Number)
@@ -449,35 +480,93 @@ function last(a, f) {
     });
   return r;
 }
+function isDemoOnly() {
+  return (S.accounts || []).length > 0 && S.accounts.every(function (a) {
+    return a.id === "demo" || a.id === "demo2";
+  });
+}
+function demoBannerHtml() {
+  if (!isDemoOnly()) return "";
+  return (
+    '<div class="ban"><div class="mu">' +
+    TX("Anda sedang melihat data contoh.") +
+    ' <button class="btn o" data-a="startOwnAcc" style="padding:3px 10px;min-height:32px">' +
+    TX("+ Buat akun saya") +
+    "</button></div></div>"
+  );
+}
+function navIconSvg(id) {
+  var p = {
+    all: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    prog: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>',
+    xp: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
+    gth: '<polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    todo: '<polyline points="9 11 12 14 21 5"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    codes: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/>',
+    plan: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>',
+    setup: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    set: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  };
+  return '<svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (p[id] || "") + "</svg>";
+}
 function tabs() {
-  var T = [
-    ["all", TX("Semua akun")],
-    ["prog", TX("Progres")],
-    ["xp", "XP Counter"],
-    ["gth", "GTH Planner"],
-    ["cal", TX("Kalender")],
-    ["todo", TX("Area Dibuka")],
-    ["codes", "Gift Code"],
-    ["plan", TX("Jadwal")],
-    ["setup", TX("Accounts Backup")],
-    ["set", TX("Pengaturan")],
+  var groups = [
+    {
+      label: TX("Harian"),
+      items: [
+        ["all", TX("Semua akun")],
+        ["prog", TX("Progres")],
+        ["xp", "XP Counter"],
+      ],
+    },
+    {
+      label: TX("Perencanaan"),
+      items: [
+        ["gth", "GTH Planner"],
+        ["cal", TX("Kalender")],
+        ["plan", TX("Jadwal")],
+        ["todo", TX("Area Dibuka")],
+        ["codes", "Gift Code"],
+      ],
+    },
+    {
+      label: TX("Sistem"),
+      items: [
+        ["setup", TX("Accounts Backup")],
+        ["set", TX("Pengaturan")],
+      ],
+    },
   ];
   document.getElementById("tabs").innerHTML =
-    '<div class="side-brand"><b>Sword x Staff</b><strong>Progression</strong><span class="side-reset" id="clock"></span>' +
+    '<div class="side-brand"><div class="side-brand-top"><div><b>Sword x Staff</b> <strong>Progression</strong></div>' +
+    '<button type="button" class="ib side-close" data-a="closeNav" aria-label="' + TX("Tutup menu") + '" title="' + TX("Tutup menu") + '">✕</button></div>' +
+    '<span class="side-reset" id="clock"></span>' +
     '<span class="side-storage" id="lsnote">' + TX("Data tersimpan di browser ini.") + "</span></div>" +
-    T.map(function (t) {
-    return (
-      '<button role="tab" aria-selected="' +
-      (S.tab === t[0] ? "true" : "false") +
-      '" data-tab="' +
-      t[0] +
-      '" class="' +
-      (S.tab === t[0] ? "on" : "") +
-      '">' +
-      t[1] +
-      "</button>"
-    );
-  }).join("");
+    groups
+      .map(function (g) {
+        return (
+          '<div class="nav-group">' + esc(g.label) + "</div>" +
+          g.items
+            .map(function (t) {
+              return (
+                '<button role="tab" aria-selected="' +
+                (S.tab === t[0] ? "true" : "false") +
+                '" data-tab="' +
+                t[0] +
+                '" class="' +
+                (S.tab === t[0] ? "on" : "") +
+                '">' +
+                navIconSvg(t[0]) +
+                "<span>" +
+                t[1] +
+                "</span></button>"
+              );
+            })
+            .join("")
+        );
+      })
+      .join("");
   document.getElementById("accs").innerHTML =
     ["all", "tbl", "plan", "set", "setup", "codes"].indexOf(S.tab) >= 0
       ? ""
@@ -570,9 +659,11 @@ function seasonStart(a, season) {
 }
 var OPEN = {},
   EDIT = null,
-  SCRT = "day" + tdOf();
+  SCRT = "day" + tdOf(),
+  SCRT_BLOCK = "center";
 function tdOf() {
-  return diff(acc().created, gd()) + 1;
+  var a = acc();
+  return a && a.created ? diff(a.created, gd()) + 1 : 1;
 }
 function fdate(s, lg) {
   return new Date(s).toLocaleDateString(
@@ -591,7 +682,7 @@ function fdateCustom(s) {
 var TRENDM = "cp",
   TRENDSEASON = "all",
   ALLVIEW = "full",
-  PROGVIEW = "table",
+  PROGVIEW = "cards",
   PROGSORT = "asc",
   PROGFUTURE = false,
   PROGSEASONCOLLAPSED = {},
@@ -983,145 +1074,6 @@ function vPrimo() {
     res.dailyBuyPoints +
     " pt</p></div>"
   );
-}
-function vCalLegacy() {
-  var a = acc(),
-    today = gd(),
-    p = CAL.m.split("-"),
-    y = +p[0],
-    mo = +p[1],
-    first = new Date(Date.UTC(y, mo - 1, 1)),
-    wd = (first.getUTCDay() + 6) % 7,
-    nd = new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  var d1 = diff(a.created, CAL.m + "-01") + 1,
-    d2 = d1 + nd - 1,
-    sn = S.plan
-      .filter(function (x) {
-        return x.type === "season" && x.day <= d2 && (x.end >= x.day ? x.end : x.day) >= d1;
-      })
-      .map(function (x) {
-        return esc(x.name) + " (Day " + x.day + (x.end > x.day ? "-" + x.end : "") + ")";
-      });
-  var h =
-    '<div class="form" style="align-items:center"><button class="btn o" data-a="calprev">‹</button><b style="flex:1;text-align:center">' +
-    first.toLocaleDateString(LOC(), { month: "long", year: "numeric", timeZone: "UTC" }) +
-    '</b><button class="btn o" data-a="calnext">›</button><button class="btn o" data-a="caltoday">' +
-    TX("Hari ini") +
-    "</button></div>";
-  h +=
-    '<p class="mu">' +
-    (sn.length ? TX("Season bulan ini: ") + sn.join(", ") : TX("Tidak ada season pada bulan ini.")) +
-    '</p><p class="mu"><span style="color:var(--wa)">●</span> Region <span style="color:var(--rd)">●</span> Dungeon <span style="color:var(--ac)">●</span> Event <span style="color:var(--ok)">●</span>' +
-    TX(" Job change · Dnn = hari server akun ini") +
-    '</p><div class="cal">';
-  [TX("Sen"), TX("Sel"), TX("Rab"), TX("Kam"), TX("Jum"), TX("Sab"), TX("Min")].forEach(function (n) {
-    h += '<div class="mu cw">' + n + "</div>";
-  });
-  for (var i = 0; i < wd; i++) h += "<div></div>";
-  for (var k = 1; k <= nd; k++) {
-    var ds = CAL.m + "-" + (k < 10 ? "0" + k : k),
-      d = diff(a.created, ds) + 1,
-      it = d >= 1 ? itemsOn(d, ds) : [],
-      ss =
-        d >= 1
-          ? S.plan.filter(function (x) {
-              return x.type === "season" && x.day === d;
-            })
-          : [],
-      l = d >= 1 ? L(a.id, d) : {},
-      fl = l.cp != null || l.lv != null || l.dw != null;
-    var tt = [fdate(ds, 1) + (d >= 1 ? " · Day " + d : TX(" · sebelum server dibuka"))]
-      .concat(
-        ss.map(function (x) {
-          return x.name + TX(" (mulai)");
-        }),
-      )
-      .concat(
-        it.map(function (x) {
-          return (TY[x.t] || "Job change") + ": " + x.n;
-        }),
-      );
-    h +=
-      '<div class="cd' +
-      (ds === today ? " t" : "") +
-      (ds === CAL.sel ? " s" : "") +
-      '" data-cal="' +
-      ds +
-      '" role="button" tabindex="0" title="' +
-      esc(tt.join("\n")) +
-      '"><div class="cn"><b>' +
-      k +
-      "</b>" +
-      (fl ? '<span style="color:var(--ok)">✓</span>' : "") +
-      "</div>" +
-      (d >= 1 ? '<div class="mu" style="font-size:10px">D' + d + "</div>" : "") +
-      '<div class="cal-events">' +
-      (ss.length ? '<i class="cal-dot" style="background:var(--mu)" title="' + esc(ss.map(function (x) { return x.name; }).join(", ")) + '"></i>' : "") +
-      it
-        .slice(0, 5)
-        .map(function (x) {
-          return '<i class="cal-dot" style="background:' + CC[x.t] + '" title="' + esc((TY[x.t] || "Job change") + ": " + x.n) + '"></i>';
-        })
-        .join("") +
-      (it.length > 5 ? '<span class="cal-count">+' + (it.length - 5) + "</span>" : "") +
-      "</div>" +
-      "</div>";
-  }
-  h += "</div>";
-  var sd = diff(a.created, CAL.sel) + 1;
-  h += "<h2>" + fdate(CAL.sel, 1) + (sd >= 1 ? " · Day " + sd : "") + "</h2>";
-  if (sd < 1)
-    return h + '<div class="box"><div class="empty">' + TX("Server belum dibuka pada tanggal ini.") + "</div></div>";
-  var l2 = L(a.id, sd);
-  S.plan
-    .filter(function (x) {
-      return x.type === "season" && sd >= x.day && sd <= (x.end >= x.day ? x.end : x.day);
-    })
-    .forEach(function (x) {
-      h +=
-        '<div class="ms season"><span class="mu">Season</span> <b>' +
-        esc(x.name) +
-        '</b> <span class="mu">Day ' +
-        x.day +
-        (x.end > x.day ? "-" + x.end : "") +
-        "</span></div>";
-    });
-  if ((S.tips || {})[sd])
-    h += '<div class="ms"><span class="mu">' + TX("Tips hari ini") + "</span><div>" + esc(S.tips[sd]) + "</div></div>";
-  S.plan
-    .filter(function (x) {
-      return x.type !== "season" && hit(x, sd);
-    })
-    .forEach(function (x) {
-      h += msHtml(x, sd);
-    });
-  S.jobs.forEach(function (j) {
-    if (j.day === sd)
-      h +=
-        '<div class="ms job"><span class="mu">Job change</span> <b>' +
-        esc(j.name) +
-        "</b>" +
-        (j.req ? ' <span class="mu">' + esc(j.req) + "</span>" : "") +
-        "</div>";
-  });
-  h +=
-    '<div class="in3 sv"><div class="st"><b>' +
-    (l2.cp != null ? fmt(l2.cp) : "-") +
-    dayGain(a.id, sd, "cp") +
-    '</b><span class="mu">CP</span></div><div class="st"><b>' +
-    (l2.lv != null ? l2.lv : "-") +
-    dayGain(a.id, sd, "lv") +
-    '</b><span class="mu">Level</span></div><div class="st"><b>' +
-    (l2.dw != null ? fmt(l2.dw) : "-") +
-    dayGain(a.id, sd, "dw") +
-    '</b><span class="mu">Dawnium</span></div></div>' +
-    (l2.note ? '<div style="white-space:pre-wrap">' + esc(l2.note) + "</div>" : "") +
-    '<div class="form"><button class="btn o" data-a="calgo" data-d="' +
-    sd +
-    '">' +
-    TX("Buka di Progres") +
-    "</button></div>";
-  return h;
 }
 var DELC = null;
 var SEDIT = null;
@@ -1771,7 +1723,7 @@ function sanitizeImport(o) {
   function remap(id) {
     return map[id] || id;
   }
-  ["log", "cval", "cnote"].forEach(function (k) {
+  ["log", "cval", "cnote", "zoneOpened", "xp", "gth", "gthGot", "seasonStarts", "dailyDone", "weeklyDone", "guildTool", "allHidden"].forEach(function (k) {
     if (o[k] && typeof o[k] === "object") {
       var nk = {};
       Object.keys(o[k]).forEach(function (a) {
@@ -1780,15 +1732,13 @@ function sanitizeImport(o) {
       o[k] = nk;
     }
   });
-  if (o.zoneOpened && typeof o.zoneOpened === "object") {
-    var nz = {};
-    Object.keys(o.zoneOpened).forEach(function (a) {
-      nz[remap(a)] = o.zoneOpened[a];
-    });
-    o.zoneOpened = nz;
-  }
   (o.todo || []).forEach(function (t) {
     if (t && t.acc) t.acc = remap(t.acc);
+  });
+  ["dailyTasks", "weeklyTasks"].forEach(function (k) {
+    (o[k] || []).forEach(function (t) {
+      if (t && Array.isArray(t.accs)) t.accs = t.accs.map(remap);
+    });
   });
   (o.codes || []).forEach(function (c) {
     if (c && c.red && typeof c.red === "object") {
@@ -1858,16 +1808,31 @@ function delAccount(id) {
   S.accounts = S.accounts.filter(function (x) {
     return x.id !== id;
   });
-  delete S.log[id];
+  if (S.log) delete S.log[id];
   if (S.cval) delete S.cval[id];
   if (S.zoneOpened) delete S.zoneOpened[id];
+  if (S.xp) delete S.xp[id];
+  if (S.gth) delete S.gth[id];
+  if (S.gthGot) delete S.gthGot[id];
+  if (S.seasonStarts) delete S.seasonStarts[id];
+  if (S.dailyDone) delete S.dailyDone[id];
+  if (S.weeklyDone) delete S.weeklyDone[id];
+  if (S.guildTool) delete S.guildTool[id];
+  if (S.allHidden) delete S.allHidden[id];
   (S.codes || []).forEach(function (c) {
     if (c.red) delete c.red[id];
   });
   S.todo = (S.todo || []).filter(function (x) {
     return x.acc !== id;
   });
-  if (S.sel === id) S.sel = S.accounts[0].id;
+  ["dailyTasks", "weeklyTasks"].forEach(function (k) {
+    (S[k] || []).forEach(function (t) {
+      if (t && Array.isArray(t.accs)) {
+        t.accs = t.accs.filter(function (aid) { return aid !== id; });
+      }
+    });
+  });
+  if (S.sel === id && S.accounts.length) S.sel = S.accounts[0].id;
 }
 function specPlan(sb) {
   var rows = S.plan
@@ -2777,6 +2742,19 @@ function lst(a) {
 }
 function dlgHtml() {
   if (!DLG) return "";
+  if (DLG.kind === "taskmgr") {
+    var weekly = !!DLG.weekly;
+    return (
+      '<div class="dlgc"><div class="dh" style="margin-bottom:6px"><h2>' +
+      TX(weekly ? "Atur Weekly" : "Atur Daily") +
+      '</h2><button class="ib" data-a="dlgx" aria-label="' + TX("Tutup") + '">✕</button></div>' +
+      '<p class="mu" style="margin:0 0 8px">' +
+      TX("Pilih apakah setiap task berlaku untuk semua akun atau hanya akun tertentu.") +
+      "</p>" +
+      taskManagerSectionHtml(weekly) +
+      '<div class="form" style="margin-top:12px"><button class="btn o" data-a="dlgx">' + TX("Tutup") + "</button></div></div>"
+    );
+  }
   if (DLG.kind === "progday") {
     var day = DLG.day,
       a = acc(),
@@ -3752,7 +3730,7 @@ document.addEventListener("click", function (ev) {
     navToggle.setAttribute("aria-expanded", open ? "true" : "false");
     return;
   }
-  var navBackdrop = ev.target && ev.target.closest ? ev.target.closest("#navBackdrop") : null;
+  var navBackdrop = ev.target && ev.target.closest ? ev.target.closest("#navBackdrop, [data-a=\"closeNav\"]") : null;
   if (navBackdrop) {
     document.body.classList.remove("nav-open");
     var toggle = document.getElementById("navToggle");
@@ -3813,9 +3791,11 @@ function render() {
   }
   tick();
   if (SCRT) {
-    var se = document.getElementById(SCRT);
+    var se = document.getElementById(SCRT),
+      blk = SCRT_BLOCK || "start";
     SCRT = null;
-    if (se) se.scrollIntoView({ block: "start" });
+    SCRT_BLOCK = "start";
+    if (se) se.scrollIntoView({ block: blk });
   }
 }
 function val(id) {
@@ -4270,9 +4250,65 @@ var CLICK_ACTIONS = {
     toast(TX("Sinkronisasi diputus"));
     return true;
   },
+  openTaskMgr: function (d) {
+    DLG = { kind: "taskmgr", weekly: d.wk === "1" };
+    dlgOpen();
+    return false;
+  },
+  saveTaskMgr: function (d) {
+    var weekly = d.wk === "1",
+      kind = weekly ? "weekly" : "daily",
+      t = findById((weekly ? S.weeklyTasks : S.dailyTasks) || [], d.id),
+      p = "tm_" + kind + "_" + d.id,
+      name = val(p + "_name");
+    if (!t) return false;
+    if (!name) {
+      toast(TX("Nama tidak boleh kosong."), 1);
+      return false;
+    }
+    if (name !== TX(t.name)) t.name = name;
+    if (!weekly) t.time = val(p + "_time");
+    var scopeEl = document.querySelector('input[name="' + p + '_scope"]:checked');
+    if (scopeEl && scopeEl.value === "sel") {
+      t.accs = [].map.call(document.querySelectorAll('input[data-tm-acc="' + p + '"]:checked'), function (c) {
+        return c.value;
+      });
+    } else {
+      delete t.accs;
+    }
+    toast(TX("Tersimpan"));
+    if (DLG && DLG.kind === "taskmgr") setTimeout(dlgOpen, 0);
+  },
+  delTaskMgr: function (d) {
+    removeById(d.wk === "1" ? "weeklyTasks" : "dailyTasks", d.id);
+    if (DLG && DLG.kind === "taskmgr") setTimeout(dlgOpen, 0);
+  },
+  addTaskMgr: function (d) {
+    var weekly = d.wk === "1",
+      kind = weekly ? "weekly" : "daily",
+      name = val("tm_new_" + kind + "_name");
+    if (!name) {
+      toast(TX("Nama tidak boleh kosong."), 1);
+      return false;
+    }
+    if (weekly) {
+      S.weeklyTasks = S.weeklyTasks || [];
+      S.weeklyTasks.push({ id: "wt_" + uid(), name: name });
+    } else {
+      S.dailyTasks = S.dailyTasks || [];
+      S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("tm_new_daily_time") });
+    }
+    toast(TX("Daily task ditambahkan"));
+    if (DLG && DLG.kind === "taskmgr") setTimeout(dlgOpen, 0);
+  },
   toggleOverview: function (d) {
-    if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
-    else S.ovHidden = !S.ovHidden;
+    if (d.wk === "1") {
+      if (d.done === "1") WKDONE_OPEN = !WKDONE_OPEN;
+      else S.wkOvHidden = !S.wkOvHidden;
+    } else {
+      if (d.done === "1") OVDONE_OPEN = !OVDONE_OPEN;
+      else S.ovHidden = !S.ovHidden;
+    }
   },
   toggleAcc: function (d) {
     S.allHidden = S.allHidden || {};
@@ -4318,6 +4354,21 @@ var CLICK_ACTIONS = {
     S.accounts.push({ id: nid, name: AccN(S.accounts.length + 1), server: "", created: gd(), start: gd() });
     SEDIT = nid;
     DELC = null;
+  },
+  startOwnAcc: function () {
+    var nid = "a" + uid();
+    S.accounts.push({ id: nid, name: AccN(S.accounts.length + 1), server: "", created: gd(), start: gd() });
+    S.sel = nid;
+    S.tab = "setup";
+    SEDIT = nid;
+    DELC = null;
+    RTOP = true;
+  },
+  closeNav: function () {
+    document.body.classList.remove("nav-open");
+    var toggle = document.getElementById("navToggle");
+    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    return false;
   },
   delAcc: function (d) {
     if (S.accounts.length < 2) return false;
@@ -4378,7 +4429,10 @@ var CLICK_ACTIONS = {
     return saveQuickEntry(d.id);
   },
   goto: function () {
-    revealDay(tdOf());
+    revealDay(tdOf(), "center");
+  },
+  jumpDay1: function () {
+    revealDay(1, "start");
   },
   jump: function () {
     var n2 = +val("jd");
@@ -4718,8 +4772,9 @@ function runClickAction(d) {
   if (d.tab) {
     S.tab = d.tab;
     EDIT = null;
-    SCRT = d.tab === "prog" ? null : "day" + tdOf();
-    RTOP = d.tab === "prog";
+    SCRT = d.tab === "prog" ? "day" + tdOf() : null;
+    SCRT_BLOCK = "center";
+    RTOP = d.tab !== "prog";
     document.body.classList.remove("nav-open");
     var navToggle = document.getElementById("navToggle");
     if (navToggle) navToggle.setAttribute("aria-expanded", "false");
@@ -4808,6 +4863,38 @@ document.addEventListener("change", function (ev) {
   } else if (t.id === "bkAccount") {
     BKACCOUNT = t.value;
     render();
+    return;
+  }
+  if (t.dataset && t.dataset.tmScope) {
+    var p = t.dataset.tmScope,
+      parts = p.split("_"),
+      weekly = parts[1] === "weekly",
+      id = parts.slice(2).join("_"),
+      tsk = findById((weekly ? S.weeklyTasks : S.dailyTasks) || [], id);
+    if (tsk) {
+      if (t.value === "sel") {
+        if (!Array.isArray(tsk.accs)) tsk.accs = S.accounts.map(function (a) { return a.id; });
+      } else {
+        delete tsk.accs;
+      }
+      save();
+      render();
+      if (DLG && DLG.kind === "taskmgr") dlgOpen();
+    }
+    return;
+  }
+  if (t.dataset && t.dataset.tmAcc) {
+    var p2 = t.dataset.tmAcc,
+      parts2 = p2.split("_"),
+      weekly2 = parts2[1] === "weekly",
+      id2 = parts2.slice(2).join("_"),
+      tsk2 = findById((weekly2 ? S.weeklyTasks : S.dailyTasks) || [], id2);
+    if (tsk2) {
+      tsk2.accs = [].map.call(document.querySelectorAll('input[data-tm-acc="' + p2 + '"]:checked'), function (c) {
+        return c.value;
+      });
+      save();
+    }
     return;
   }
   if (t.id === "allView") {
@@ -5022,6 +5109,15 @@ window.addEventListener("storage", function (ev) {
   } catch (e) {}
 });
 document.addEventListener("keydown", function (ev) {
+  if (ev.key === "Escape" && document.body.classList.contains("nav-open")) {
+    document.body.classList.remove("nav-open");
+    var toggle = document.getElementById("navToggle");
+    if (toggle) {
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.focus();
+    }
+    return;
+  }
   if (ev.key !== "Enter" && ev.key !== " ") return;
   var t = ev.target;
   if (!t || !t.matches || !t.matches("[data-cal],[data-tog],[data-ptog]")) return;
@@ -5044,6 +5140,21 @@ document.addEventListener("toggle", function (ev) {
   }
 }, true);
 render();
+(function () {
+  var btn = document.getElementById("backTopBtn");
+  if (!btn) return;
+  function syncTopBtn() {
+    btn.classList.toggle("on", window.scrollY > 240);
+  }
+  window.addEventListener("scroll", syncTopBtn, { passive: true });
+  btn.addEventListener("click", function () {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  syncTopBtn();
+})();
+if (typeof _sxsCorruptRecovered !== "undefined" && _sxsCorruptRecovered) {
+  toast(TX("Data browser rusak dan dicadangkan; aplikasi dimulai ulang."), 1);
+}
 
 document.addEventListener("keydown", function (ev) {
   if (ev.key !== "Enter" || ev.isComposing) return;

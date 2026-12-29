@@ -90,7 +90,7 @@ function gthName(w) {
 var GTH_DAILY = 240;
 // Days still to come in the saved week, counted from the day the energy was saved.
 function gthDaysLeft(rec) {
-  return rec.d ? Math.min(7, Math.max(0, rec.k * 7 + 7 - rec.d)) : 0;
+  return rec.d ? Math.max(0, rec.k * 7 + 7 - rec.d) : 0;
 }
 // Energy at the start of week n, after the takes planned for earlier weeks.
 function gthEnergy(rec, n) {
@@ -146,10 +146,11 @@ function vGth() {
       '</td><td style="' + cell + '"><button class="ib" data-a="gthTake" data-week="' + w + '" aria-pressed="' + taken +
       '" aria-label="' + TX("Ambil T5") + " " + esc(date) + '">' + (taken ? "☑" : "☐") + "</button></td>" + "</tr>";
   }
-  return '<section class="box" style="padding:12px"><label class="mu" for="gth_energy">' + TX("Energy saat ini") + "</label>" +
-    '<div class="row" style="gap:6px"><input type="number" inputmode="numeric" min="0" id="gth_energy" value="' +
-    (st.energy === null ? "" : st.rec.k === st.k ? st.rec.v : Math.max(0, st.energy)) + '" style="width:140px"><input type="number" inputmode="numeric" min="0" id="gth_mission" placeholder="' +
-    TX("Misi belum diklaim") + '" aria-label="' + TX("Misi belum diklaim") + '" value="' + (st.rec && st.rec.k === st.k && st.rec.m ? st.rec.m : "") + '" style="width:170px"><button class="btn" data-a="gthSave">' + TX("Simpan") + "</button></div>" +
+  return '<p class="mu">' + TX("Atur sisa energi T5 dan rencana klaim mingguan Grand Treasure Hunt.") + '</p>' +
+    '<section class="box" style="padding:12px"><label class="mu" for="gth_energy">' + TX("Energy saat ini") + "</label>" +
+    '<div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" inputmode="numeric" min="0" id="gth_energy" value="' +
+    (st.energy === null ? "" : st.rec.k === st.k ? st.rec.v : Math.max(0, st.energy)) + '" style="flex:1 1 120px;min-width:0"><input type="number" inputmode="numeric" min="0" id="gth_mission" placeholder="' +
+    TX("Misi belum diklaim") + '" aria-label="' + TX("Misi belum diklaim") + '" value="' + (st.rec && st.rec.k === st.k && st.rec.m ? st.rec.m : "") + '" style="flex:1 1 140px;min-width:0"><button class="btn" data-a="gthSave">' + TX("Simpan") + "</button></div>" +
     '<p class="mu">' + TX("T5 butuh 3.240 energy. Bertambah 2.250 per minggu.") + "</p>" +
     (st.rec && st.rec.k === st.k
       ? '<p><b>' + TX("Estimasi minggu ini") + ": " + st.energy.toLocaleString(locale) + "</b> <span class=\"mu\">= " + st.rec.v.toLocaleString(locale) +

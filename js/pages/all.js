@@ -1,11 +1,11 @@
 function vAll() {
   var today = gd(),
     h =
-      "<h2>" +
+      '<div class="all-top-bar"><div><h2>' +
       TX("Ringkasan hari ini") +
-      '</h2><p class="mu">' +
+      '</h2><p class="mu" style="margin:2px 0 0">' +
       TX("Ketuk ✎ untuk memperbarui CP, level, Dawnium, dan currency region. Nilai awal diambil dari data terakhir.") +
-      '</p><div class="form" style="align-items:center"><label class="fl"><span>' +
+      '</p></div><label class="fl all-view-pick"><span>' +
       TX("Tampilan semua akun") +
       '</span><select id="allView"><option value="full"' +
       (ALLVIEW === "full" ? " selected" : "") +
@@ -20,10 +20,12 @@ function vAll() {
     h +=
       '<div class="ban"><div class="mu">' +
       TX("Data hanya tersimpan di browser ini. Belum ada backup terbaru.") +
-      ' <button class="btn o" data-a="gotoset" style="padding:1px 8px">' +
+      ' <button class="btn o" data-a="gotoset" style="padding:3px 10px;min-height:32px">' +
       TX("Buat backup") +
       "</button></div></div>";
-  h += dailyOverviewHtml();
+  h += demoBannerHtml();
+  var ov = dailyOverviewHtml(),
+    cards = "";
   S.accounts.forEach(function (a) {
     var td = diff(a.created, today) + 1,
       l = L(a.id, td),
@@ -51,14 +53,14 @@ function vAll() {
             '" aria-label="' +
             TX("Batal") +
             '">✕</button>'
-          : '<button class="ib" data-a="editQ" data-id="' + a.id + '" title="Edit" aria-label="Edit">✎</button>';
+          : '<button class="ib" data-a="editQ" data-id="' + a.id + '" title="' + TX("Perbarui") + '" aria-label="' + TX("Perbarui") + '" style="display:inline-flex;align-items:center;gap:4px;font-size:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' + TX("Perbarui") + "</button>";
     if (ALLVIEW === "full" && td >= 1) {
       var tip = TX(hidden ? "Tampilkan detail" : "Sembunyikan detail");
       btns =
         '<button class="ib" data-a="toggleAcc" data-id="' + a.id + '" title="' + tip + '" aria-label="' + tip +
         '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button>" + btns;
     }
-    h +=
+    cards +=
       '<div class="box" style="margin-bottom:10px;padding:10px 12px"><div class="dh"><div><b>' +
       esc(a.name) +
       "</b>" +
@@ -70,7 +72,7 @@ function vAll() {
       "</div></div>";
     if (td >= 1) {
       if (ed)
-        h +=
+        cards +=
           '<div class="in3"><label>CP<input id="q_' +
           a.id +
           '_cp" value="' +
@@ -86,7 +88,7 @@ function vAll() {
           '" inputmode="decimal"></label></div>' +
           curInputs(a);
       else
-        h +=
+        cards +=
           '<div class="in3 sv"><div class="st"><b style="' +
           mc +
           '">' +
@@ -105,7 +107,7 @@ function vAll() {
           '</b><span class="mu">Dawnium</span></div></div>';
       var rd = ready(a, td),
         tdy = "";
-      if (view !== "minimal") h += rd;
+      if (view !== "minimal") cards += rd;
       var op = S.plan
         .filter(function (p) {
           return (
@@ -137,15 +139,27 @@ function vAll() {
       });
       var run = S.plan
         .filter(function (p) {
-          return plen(p) > 1 && isMulti(p) && (p.type === "season" ? endsOn(p, td) : startsOn(p, td) || endsOn(p, td));
+          return (
+            plen(p) > 1 &&
+            isMulti(p) &&
+            (p.type === "season"
+              ? endsOn(p, td)
+              : p.type === "event"
+                ? hit(p, td)
+                : startsOn(p, td) || endsOn(p, td))
+          );
         })
         .map(function (p) {
+          var s = p.type !== "season" && startsOn(p, td),
+            e = endsOn(p, td),
+            cur = !s && !e && p.type === "event" ? ((td - p.day) % (p.every > 0 ? p.every : 1e9)) + 1 : 0;
           return {
             t: p.type,
             l: TY[p.type] || "",
             n: p.name,
-            s: p.type !== "season" && startsOn(p, td),
-            e: endsOn(p, td),
+            s: s,
+            e: e,
+            cur: cur,
             len: plen(p),
           };
         });
@@ -160,18 +174,20 @@ function vAll() {
           "</b> " +
           (r.s ? '<span class="tag live">' + TX("mulai hari ini · ") + Nn(r.len, "hari") + "</span>" : "") +
           (r.e ? '<span class="tag warn">' + TX("berakhir hari ini") + "</span>" : "") +
+          (r.cur ? '<span class="tag live">' + TX("Berlangsung") + " · " + r.cur + "/" + r.len + " " + TX("hari") + "</span>" : "") +
           "</div>";
       });
-      if (ed || view !== "full") h += guildToolHtml(a);
+      if (ed || view !== "full") cards += guildToolHtml(a);
       if (view === "full") {
-        h += ed ? tdy : upCur(a, td, tdy);
-        h += stamHtml(td);
-        h +=
+        cards += ed ? tdy : upCur(a, td, tdy);
+        cards += stamHtml(td);
+        cards +=
           '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));column-gap:16px;align-items:start">' +
           dailyChecklistHtml(a) + dailyChecklistHtml(a, true) + "</div>";
       }
     }
-    h += "</div>";
+    cards += "</div>";
   });
-  return h;
+  if (!ov) return h + cards;
+  return h + '<div class="all-main-grid"><div class="all-main-left">' + cards + '</div><aside class="all-main-right">' + ov + "</aside></div>";
 }

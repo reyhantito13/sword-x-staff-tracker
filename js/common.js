@@ -11,10 +11,15 @@ function gd() {
   return new Date(Date.now() + 36e5).toISOString().slice(0, 10);
 }
 function addD(d, n) {
-  return new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+  var t = Date.parse(d);
+  if (!d || isNaN(t)) return "";
+  return new Date(t + n * 864e5).toISOString().slice(0, 10);
 }
 function diff(a, b) {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  var ta = Date.parse(a),
+    tb = Date.parse(b);
+  if (!a || !b || isNaN(ta) || isNaN(tb)) return 0;
+  return Math.round((tb - ta) / 864e5);
 }
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -62,13 +67,22 @@ function themeUI() {
   b.title = l;
   b.setAttribute("aria-label", l);
 }
+var _lastGd = gd();
 function tick() {
-  var s = Math.max(0, Math.floor((Date.parse(gd()) + 864e5 - 36e5 - Date.now()) / 1000));
+  var curGd = gd(),
+    s = Math.max(0, Math.floor((Date.parse(curGd) + 864e5 - 36e5 - Date.now()) / 1000));
   var clock = document.getElementById("clock");
   if (clock)
     clock.textContent =
       "Reset: 06:00 AM WIB (UTC+7) · " + Math.floor(s / 3600) + TX(" j ") + Math.floor((s % 3600) / 60) + TX(" m lagi");
-  if (S.tab === "all" && !QEDIT && !DEDIT) {
-    document.getElementById("view").innerHTML = vAll();
+  if (curGd !== _lastGd) {
+    _lastGd = curGd;
+    if (S && S.tab === "all" && !QEDIT && !DEDIT) {
+      var ov = document.getElementById("ov_scroll"),
+        ovLeft = ov ? ov.scrollLeft : 0;
+      document.getElementById("view").innerHTML = vAll();
+      ov = document.getElementById("ov_scroll");
+      if (ov) ov.scrollLeft = ovLeft;
+    }
   }
 }

@@ -58,7 +58,7 @@ function vCal() {
     }).join("") : '<span class="mu">' + TX("Tidak ada momen terdekat") + "</span>") + "</div></div>";
   h += '<div class="cal-toolbar"><div class="cal-nav"><button class="btn o" data-a="calprev" aria-label="' + TX("Bulan sebelumnya") + '">‹</button><b>' +
     first.toLocaleDateString(LOC(), { month:"long", year:"numeric", timeZone:"UTC" }) + '</b><button class="btn o" data-a="calnext" aria-label="' + TX("Bulan berikutnya") + '">›</button><button class="btn o" data-a="caltoday">' + TX("Hari ini") + "</button></div>" +
-    '<div class="cal-view-segment" role="group" aria-label="' + TX("Tampilan") + '"><button class="' + (view==="month"?"on":"") + '" data-a="calview" data-view="month">Month</button><button class="' + (view==="agenda"?"on":"") + '" data-a="calview" data-view="agenda">Agenda</button></div></div>' +
+    '<div class="cal-view-segment" role="group" aria-label="' + TX("Tampilan") + '"><button class="' + (view==="month"?"on":"") + '" data-a="calview" data-view="month">' + TX("Month") + '</button><button class="' + (view==="agenda"?"on":"") + '" data-a="calview" data-view="agenda">' + TX("Agenda") + "</button></div></div>" +
     '<div class="cal-filter-chips">' + ["season","dungeon","region","job","guild","event"].map(function (k) {
       return '<button class="' + (CAL.filters[k]?"on":"") + '" data-a="calfilter" data-kind="' + k + '">' + TX(k==="job"?"Job change":k==="season"?"Season":k[0].toUpperCase()+k.slice(1)) + "</button>";
     }).join("") + "</div>";

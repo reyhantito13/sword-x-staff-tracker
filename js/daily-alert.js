@@ -17,7 +17,7 @@
         .map(function (a) {
           var done = dailyDoneMap(a.id),
             left = tasks.filter(function (t) {
-              return !done[t.id];
+              return (typeof taskAppliesToAcc !== "function" || taskAppliesToAcc(t, a.id)) && !done[t.id];
             });
           if (!left.length) return "";
           return (
