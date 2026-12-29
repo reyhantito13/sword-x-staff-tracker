@@ -13,6 +13,7 @@ worker/node_modules/
 # Personal tracker backups
 sxs-*.json
 sxs-*.txt
+sxs-*.zip
 
 # Local workspace & OS files
 .freebuff/

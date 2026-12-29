@@ -1123,23 +1123,37 @@ function saveAccForm(id) {
 }
 var CEDIT = null,
   CBULK = false;
-function addCodeObj(code, rw, exp) {
+function addCodeObj(code, rw, exp, forced) {
   code = (code || "").trim();
+  rw = (rw || "").trim();
+  var tagMatch = code.match(/^(\S+)\s*\(([^)]+)\)\s*$/);
+  if (tagMatch) {
+    code = tagMatch[1];
+    var tag = tagMatch[2].trim();
+    if (/^expired$/i.test(tag)) forced = true;
+    else if (!rw) rw = tag;
+  }
   if (!code) return 0;
-  if (
-    S.codes.some(function (c) {
-      return c.code.toLowerCase() === code.toLowerCase();
-    })
-  )
+  var existing = S.codes.filter(function (c) {
+    return c.code.toLowerCase() === code.toLowerCase();
+  })[0];
+  if (existing) {
+    if (forced && !existing.forced) {
+      existing.forced = true;
+      return 2;
+    }
     return -1;
-  S.codes.push({
+  }
+  var obj = {
     id: uid(),
     code: code,
-    reward: (rw || "").trim(),
+    reward: rw,
     exp: /^\d{4}-\d{2}-\d{2}$/.test(exp || "") ? exp : "",
     added: gd(),
     red: {},
-  });
+  };
+  if (forced) obj.forced = true;
+  S.codes.push(obj);
   return 1;
 }
 var PEDIT = null,
