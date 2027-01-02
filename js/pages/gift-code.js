@@ -78,10 +78,16 @@ function vCodes() {
         return !codeExpired(c);
       })
       .sort(function (x, y) {
-        return (x.exp || "9999") < (y.exp || "9999") ? -1 : 1;
+        var xa = x.added || "",
+          ya = y.added || "";
+        if (xa !== ya) return xa < ya ? 1 : -1;
+        return cs.indexOf(y) - cs.indexOf(x);
       }),
     exp = cs.filter(codeExpired).sort(function (x, y) {
-      return (y.exp || "") < (x.exp || "") ? -1 : 1;
+      var xa = x.exp || x.added || "",
+        ya = y.exp || y.added || "";
+      if (xa !== ya) return xa < ya ? 1 : -1;
+      return cs.indexOf(y) - cs.indexOf(x);
     });
   var h =
     '<h2>Gift Code</h2><p class="mu">' +

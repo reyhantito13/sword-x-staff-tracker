@@ -417,6 +417,27 @@ function progSeasonSummaryHtml(a, td) {
     "</div></section>"
   );
 }
+var PROGUPQ = "",
+  PROGUPCAT = "all";
+function progUpcomingItems(td) {
+  var out = [];
+  (S.plan || []).filter(function (p) {
+    return (p.type === "region" || p.type === "dungeon" || p.type === "event") && p.day >= td;
+  }).forEach(function (p) {
+    out.push({ type: p.type, name: p.name, day: p.day, note: p.note || "" });
+  });
+  (S.jobs || []).filter(function (j) { return j.day >= td; }).forEach(function (j) {
+    out.push({ type: "job", name: j.name, day: j.day, note: j.req || "" });
+  });
+  out.sort(function (x, y) { return x.day - y.day; });
+  var q = String(PROGUPQ || "").trim().toLowerCase(),
+    cat = PROGUPCAT || "all";
+  return out.filter(function (p) {
+    if (cat !== "all" && p.type !== cat) return false;
+    if (q && (p.name + " " + p.note + " " + (TY[p.type] || p.type)).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+}
 function vProg() {
   if (S.pall) return vTbl();
   var a = acc(),
@@ -453,7 +474,11 @@ function vProg() {
       preEnd=prePlan?(prePlan.end>=prePlan.day?prePlan.end:prePlan.day):(seasons.length?seasons[0].day-1:td),
       groups=[];
     if(cardFrom<=preEnd && (!selected || selected.day<=preEnd)) groups.push({id:"pre",name:(prePlan&&prePlan.name)||"Pre-Season",start:prePlan?prePlan.day:1,end:preEnd});
-    seasons.forEach(function(s){ if(!selected || s.id===selected.id) groups.push({id:s.id,name:s.name,start:s.day,end:s.end>=s.day?s.end:s.day}); });
+    seasons.forEach(function(s){
+      if (selected && s.id !== selected.id) return;
+      if (!selected && PROGSORT === "desc" && s.day > td) return;
+      groups.push({id:s.id,name:s.name,start:s.day,end:s.end>=s.day?s.end:s.day});
+    });
     if(PROGSORT==="asc") groups.sort(function(x,y){return x.start-y.start;}); else groups.sort(function(x,y){return y.start-x.start;});
     groups.forEach(function(g){
       var duration=Math.max(1,g.end-g.start+1),
@@ -499,26 +524,23 @@ function vProg() {
     });
     h+="</div>";
   } else h+=progTableHtml(a,td);
-  var upcomingHtml =
-    '<details class="prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + "</h3></summary>" +
-    '<div class="prog-upcoming-list">' +
-    (function () {
-      var plans = (S.plan||[]).filter(function(p){ return p.type==="region" || p.type==="dungeon" || p.type==="event"; }),
-        nearest = [],
-        types = ["event","region","dungeon"];
-      types.forEach(function(type) {
-        var p = plans.filter(function(x){ return x.type===type && x.day>=td; }).sort(function(x,y){return x.day-y.day;})[0];
-        if(p) nearest.push(p);
-      });
-      (S.jobs||[]).filter(function(j){return j.day>=td;}).sort(function(x,y){return x.day-y.day;}).slice(0,1).forEach(function(j){
-        nearest.push({type:"job", name:j.name, day:j.day, note:j.req||""});
-      });
-      if (!nearest.length) return '<div class="mu">' + TX("Tidak ada") + "</div>";
-      return nearest.map(function(p){
-        return '<div class="prog-upcoming-row ' + esc(p.type) + '"><div class="prog-upcoming-title"><b>' + esc(p.name) + '</b><span class="mu">' + TX(p.type==="job"?"Job change":TY[p.type] || p.type) + '</span></div>' +
-          '<div class="prog-upcoming-meta mu">Day ' + p.day + " · " + (p.day-td) + " " + TX("hari") + (p.note ? " · " + esc(p.note) : "") + "</div></div>";
-      }).join("");
-    })() + "</div></details>";
+  var upcomingItems = progUpcomingItems(td),
+    upcomingShown = (PROGUPQ || PROGUPCAT !== "all") ? upcomingItems : upcomingItems.slice(0, 6),
+    upcomingHtml =
+      '<details class="prog-upcoming box"' + (PROGSEASONCOLLAPSED.upcomingEvents ? "" : " open") + '><summary class="xp-upcoming-head"><h3>' + TX("Upcoming Events") + " (" + upcomingItems.length + ")</h3></summary>" +
+      '<div class="form" style="margin:6px 0 8px"><input type="search" id="progUpSearch" value="' + esc(PROGUPQ) + '" placeholder="' + TX("Cari event...") + '" style="flex:1 1 140px;height:32px;min-height:32px">' +
+      '<select id="progUpCat" aria-label="' + TX("Filter kategori") + '" style="height:32px;min-height:32px">' +
+      [["all", "All"], ["event", "Event"], ["region", "Region"], ["dungeon", "Dungeon"], ["job", "Job change"]].map(function (c) {
+        return '<option value="' + c[0] + '"' + (PROGUPCAT === c[0] ? " selected" : "") + ">" + TX(c[1]) + "</option>";
+      }).join("") + "</select></div>" +
+      '<div class="prog-upcoming-list">' +
+      (upcomingShown.length
+        ? upcomingShown.map(function (p) {
+            return '<div class="prog-upcoming-row ' + esc(p.type) + '"><div class="prog-upcoming-title"><b>' + esc(p.name) + '</b><span class="mu">' + TX(p.type === "job" ? "Job change" : TY[p.type] || p.type) + '</span></div>' +
+              '<div class="prog-upcoming-meta mu">Day ' + p.day + " · " + (p.day - td) + " " + TX("hari") + (p.note ? " · " + esc(p.note) : "") + "</div></div>";
+          }).join("")
+        : '<div class="mu">' + TX("Tidak ada") + "</div>") +
+      "</div></details>";
   h+='</div><aside class="prog-main-right"><div class="prog-trend-wrapper">'+progTrendHtml(a)+"</div>"+progSeasonSummaryHtml(a,td)+upcomingHtml+seasonStartsHtml(a)+seasonCompareHtml(a,td)+"</aside></div>";
   return h;
 }

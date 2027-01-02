@@ -26,6 +26,7 @@ var ASSETS = [
   "./js/pages/progress.js",
   "./js/pages/xp-counter.js",
   "./js/pages/gth.js",
+  "./js/pages/food.js",
   "./js/pages/calendar.js",
   "./js/pages/opened-areas.js",
   "./js/pages/gift-code.js",

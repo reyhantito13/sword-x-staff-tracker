@@ -100,11 +100,20 @@ function gthEnergy(rec, n) {
   });
   return e;
 }
+function gthEnergyNow(rec, k, todayDay) {
+  if (!rec) return null;
+  if (rec.k === k && rec.d) {
+    var elapsed = Math.max(0, todayDay - rec.d);
+    return rec.v + elapsed * GTH_DAILY;
+  }
+  return gthEnergy(rec, k);
+}
 // Week k starts on server day 7k + 1 (week 1 = day 8).
 function gthState(a) {
-  var k = Math.max(1, Math.floor((diff(a.created, gd()) + 1 - 1) / 7)),
+  var td = diff(a.created, gd()) + 1,
+    k = Math.max(1, Math.floor((td - 1) / 7)),
     rec = (S.gth || {})[a.id];
-  return { k: k, rec: rec, energy: rec ? gthEnergy(rec, k) : null };
+  return { k: k, td: td, rec: rec, energyNow: gthEnergyNow(rec, k, td), energy: rec ? gthEnergy(rec, k) : null };
 }
 // Past weeks are a record only: ticking them never changes the energy.
 function gthGot(accId, w) {
@@ -149,7 +158,7 @@ function vGth() {
   return '<p class="mu">' + TX("Atur sisa energi T5 dan rencana klaim mingguan Grand Treasure Hunt.") + '</p>' +
     '<section class="box" style="padding:12px"><label class="mu" for="gth_energy">' + TX("Energy saat ini") + "</label>" +
     '<div class="row" style="gap:6px;flex-wrap:wrap"><input type="number" inputmode="numeric" min="0" id="gth_energy" value="' +
-    (st.energy === null ? "" : st.rec.k === st.k ? st.rec.v : Math.max(0, st.energy)) + '" style="flex:1 1 120px;min-width:0"><input type="number" inputmode="numeric" min="0" id="gth_mission" placeholder="' +
+    (st.energyNow === null ? "" : Math.max(0, st.energyNow)) + '" style="flex:1 1 120px;min-width:0"><input type="number" inputmode="numeric" min="0" id="gth_mission" placeholder="' +
     TX("Misi belum diklaim") + '" aria-label="' + TX("Misi belum diklaim") + '" value="' + (st.rec && st.rec.k === st.k && st.rec.m ? st.rec.m : "") + '" style="flex:1 1 140px;min-width:0"><button class="btn" data-a="gthSave">' + TX("Simpan") + "</button></div>" +
     '<p class="mu">' + TX("T5 butuh 3.240 energy. Bertambah 2.250 per minggu.") + "</p>" +
     (st.rec && st.rec.k === st.k

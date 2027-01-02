@@ -26,6 +26,46 @@ function seedCodes() {
   });
 }
 seedCodes();
+function autoFillMissingDays() {
+  if (!S || !Array.isArray(S.accounts) || !S.log) return;
+  var today = gd(),
+    changed = false;
+  S.accounts.forEach(function (a) {
+    if (!a || !a.created) return;
+    var td = diff(a.created, today) + 1;
+    if (td <= 1) return;
+    var logs = S.log[a.id];
+    if (!logs || typeof logs !== "object") return;
+    var days = Object.keys(logs)
+      .map(Number)
+      .filter(function (n) { return n >= 1 && n < td; })
+      .sort(function (x, y) { return x - y; });
+    if (!days.length) return;
+    var lastData = null;
+    for (var d = days[0]; d < td; d++) {
+      var cur = logs[d] || {};
+      var hasAny = cur.cp != null || cur.lv != null || cur.dw != null;
+      if (hasAny) {
+        lastData = {
+          cp: cur.cp != null ? cur.cp : lastData ? lastData.cp : null,
+          lv: cur.lv != null ? cur.lv : lastData ? lastData.lv : null,
+          dw: cur.dw != null ? cur.dw : lastData ? lastData.dw : null,
+        };
+      } else if (lastData) {
+        logs[d] = logs[d] || {};
+        if (lastData.cp != null) logs[d].cp = lastData.cp;
+        if (lastData.lv != null) logs[d].lv = lastData.lv;
+        if (lastData.dw != null) logs[d].dw = lastData.dw;
+        logs[d].auto = 1;
+        changed = true;
+      }
+    }
+  });
+  if (changed) {
+    try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {}
+  }
+}
+autoFillMissingDays();
 var DEDIT = null;
 function seedDailyTasks() {
   S.dailyTasks = S.dailyTasks || [];
@@ -69,6 +109,10 @@ function weekKey() {
 function dailyDoneMap(accId, weekly) {
   var rec = ((weekly ? S.weeklyDone : S.dailyDone) || {})[accId];
   return rec && rec.date === (weekly ? weekKey() : gd()) && rec.done ? rec.done : {};
+}
+function weeklyCountMap(accId) {
+  var rec = (S.weeklyDone || {})[accId];
+  return rec && rec.date === weekKey() && rec.counts ? rec.counts : {};
 }
 function dailyTimeTag(timeStr, isDone) {
   var m = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || "").trim());
@@ -119,17 +163,22 @@ function setGuildTool(accId, ms) {
 }
 function guildToolHtml(a) {
   var left = guildToolLeft(a.id),
+    hasSet = !!(S.guildTool || {})[a.id],
     mins = Math.ceil(left / 6e4),
     d = Math.floor(mins / 1440),
     h = Math.floor((mins % 1440) / 60),
     m = mins % 60,
     id = esc(a.id),
     editing = DEDIT === "gt:" + a.id,
+    isExpired = hasSet && left <= 0,
+    isLow = left > 0 && left <= GT_DAY,
     text = left
       ? d + " " + TX("hari") + " " + h + TX(" j ") + m + TX(" m lagi")
-      : TX((S.guildTool || {})[a.id] ? "Habis" : "Belum diatur");
+      : TX(hasSet ? "Habis" : "Belum diatur"),
+    tagCls = isExpired ? "tag short" : isLow ? "tag warn" : left > GT_DAY ? "tag live" : "tag warn",
+    warnIcon = isExpired || isLow ? "⚠ " : "";
   var html =
-    '<div class="row" style="padding:4px 0;gap:6px;font-size:13px"><span class="t">' + TX("Tools guild") + ' <span class="tag ' + (left > GT_DAY ? "live" : "warn") + '">' + text +
+    '<div class="row" style="padding:4px 0;gap:6px;font-size:13px"><span class="t">' + TX("Tools guild") + ' <span class="' + tagCls + '">' + warnIcon + text +
     '</span></span><button class="ib" data-a="gtAdd" data-id="' + id + '"' + (left + GT_DAY > GT_MAX ? " disabled" : "") + ">+24" + TX(" j ") +
     '</button><button class="ib" data-a="gtEdit" data-id="' + id + '" aria-label="' + TX("Atur sisa waktu") + '" title="' + TX("Atur sisa waktu") + '">' +
     (editing ? "✕" : "✎") + "</button></div>";
@@ -160,12 +209,17 @@ function overviewBoxHtml(weekly) {
   var maps = accounts.map(function (a) {
       return dailyDoneMap(a.id, weekly);
     }),
+    wCounts = weekly ? accounts.map(function (a) {
+      return weeklyCountMap(a.id);
+    }) : [],
     totals = accounts.map(function (a) {
       return tasks.filter(function (t) { return taskAppliesToAcc(t, a.id); }).length;
     }),
     counts = maps.map(function (m, i) {
       return tasks.filter(function (t) {
-        return taskAppliesToAcc(t, accounts[i].id) && !!m[t.id];
+        if (!taskAppliesToAcc(t, accounts[i].id)) return false;
+        if (weekly && t.id === "wt_visit") return (wCounts[i][t.id] || 0) >= 10 || !!m[t.id];
+        return !!m[t.id];
       }).length;
     }),
     allDone = counts.every(function (c, i) {
@@ -184,19 +238,25 @@ function overviewBoxHtml(weekly) {
       '</b><div style="display:flex;gap:4px"><button class="ib" data-a="openTaskMgr" data-wk="' + (weekly ? 1 : 0) + '" title="' + TX(weekly ? "Atur Weekly" : "Atur Daily") + '" aria-label="' + TX(weekly ? "Atur Weekly" : "Atur Daily") + '">⚙</button><button class="ib" data-a="toggleOverview" data-wk="' + (weekly ? 1 : 0) + '" data-done="' + (allDone ? 1 : 0) + '" title="' + tip + '" aria-label="' + tip +
       '" aria-expanded="' + !hidden + '">' + (hidden ? "▸" : "▾") + "</button></div></div>";
   if (hidden) return html + "</div>";
-  var first = "position:sticky;left:0;background:var(--surface);text-align:left;padding-left:0;max-width:210px",
+  var first = "position:sticky;left:0;background:var(--surface);text-align:left;padding-left:0;max-width:130px;white-space:normal;line-height:1.25",
     cell = "text-align:center;white-space:nowrap";
   html += '<div id="' + (weekly ? "wk_ov_scroll" : "ov_scroll") + '" style="overflow-x:auto"><table class="ov-table"><thead><tr><th style="' + first + '"></th>' +
     accounts.map(function (a) {
-      return '<th style="' + cell + '">' + esc(a.name) + "</th>";
+      return '<th class="ov-acc" style="' + cell + '" title="' + esc(a.name) + '">' + esc(a.name) + "</th>";
     }).join("") + "</tr></thead><tbody>";
   html += tasks.map(function (t) {
-    return '<tr><th scope="row" style="' + first + ';font-weight:400">' + esc(TX(t.name)) + "</th>" +
+    var fullLabel = TX(t.name),
+      shortLabel = weekly ? fullLabel.replace(/^Weekly\s+/i, "") : fullLabel;
+    return '<tr><th scope="row" style="' + first + ';font-weight:400" title="' + esc(fullLabel) + '">' + esc(shortLabel) + "</th>" +
       accounts.map(function (a, i) {
         if (!taskAppliesToAcc(t, a.id)) return '<td class="mu" style="' + cell + '">—</td>';
+        if (weekly && t.id === "wt_visit") {
+          var v = wCounts[i][t.id] != null ? +wCounts[i][t.id] : (maps[i][t.id] ? 10 : 0);
+          return '<td style="' + cell + '"><input type="number" class="ov-num' + (v >= 10 ? " is-done" : "") + '" min="0" max="10" inputmode="numeric" data-wk-count="' + esc(t.id) + '" data-ac="' + esc(a.id) + '" value="' + v + '" aria-label="' + esc(a.name + " - " + fullLabel) + ' (max 10)" title="' + v + '/10"></td>';
+        }
         return '<td style="' + cell + '"><label><input type="checkbox" data-daily-done="' + esc(t.id) +
           (weekly ? '" data-wk="1' : "") +
-          '" data-ac="' + esc(a.id) + '" aria-label="' + esc(a.name + " - " + TX(t.name)) + '"' + (maps[i][t.id] ? " checked" : "") + "></label></td>";
+          '" data-ac="' + esc(a.id) + '" aria-label="' + esc(a.name + " - " + fullLabel) + '"' + (maps[i][t.id] ? " checked" : "") + "></label></td>";
       }).join("") + "</tr>";
   }).join("");
   html += '<tr><th scope="row" class="mu" style="' + first + '">' + TX("Selesai") + "</th>" +
@@ -502,6 +562,7 @@ function navIconSvg(id) {
     prog: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>',
     xp: '<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/>',
     gth: '<polygon points="12 2 15 8.5 22 9.3 17 14 18.2 21 12 17.5 5.8 21 7 14 2 9.3 9 8.5 12 2"/>',
+    food: '<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><line x1="16" y1="3" x2="16" y2="7"/><line x1="8" y1="3" x2="8" y2="7"/><line x1="3" y1="10" x2="21" y2="10"/>',
     todo: '<polyline points="9 11 12 14 21 5"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
     codes: '<polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/>',
@@ -525,6 +586,7 @@ function tabs() {
       label: TX("Perencanaan"),
       items: [
         ["gth", "GTH Planner"],
+        ["food", "Food Tracker"],
         ["cal", TX("Kalender")],
         ["plan", TX("Jadwal")],
         ["todo", TX("Area Dibuka")],
@@ -1739,7 +1801,7 @@ function sanitizeImport(o) {
   function remap(id) {
     return map[id] || id;
   }
-  ["log", "cval", "cnote", "zoneOpened", "xp", "gth", "gthGot", "seasonStarts", "dailyDone", "weeklyDone", "guildTool", "allHidden"].forEach(function (k) {
+  ["log", "cval", "cnote", "zoneOpened", "xp", "gth", "gthGot", "seasonStarts", "dailyDone", "weeklyDone", "guildTool", "allHidden", "foodLog"].forEach(function (k) {
     if (o[k] && typeof o[k] === "object") {
       var nk = {};
       Object.keys(o[k]).forEach(function (a) {
@@ -1835,6 +1897,7 @@ function delAccount(id) {
   if (S.weeklyDone) delete S.weeklyDone[id];
   if (S.guildTool) delete S.guildTool[id];
   if (S.allHidden) delete S.allHidden[id];
+  if (S.foodLog) delete S.foodLog[id];
   (S.codes || []).forEach(function (c) {
     if (c.red) delete c.red[id];
   });
@@ -3665,9 +3728,8 @@ function upCur(a, td, tdy) {
         })
         .join("") +
       bp +
-      guildToolHtml(a) +
       "</div></details>"
-    : guildToolHtml(a);
+    : "";
   var l2 = tdy
     ? '<div class="all-section"><div class="mu" style="font-weight:600;font-size:12px;margin:6px 0 2px">' + TX("Hari ini") + "</div>" + tdy + "</div>"
     : "";
@@ -3814,6 +3876,7 @@ function render() {
     prog: "Progress",
     xp: "XP Counter",
     gth: "GTH Planner",
+    food: "Food Tracker",
     cal: "Calendar",
     todo: "Opened Areas",
     codes: "Gift Code",
@@ -3832,6 +3895,7 @@ function render() {
       prog: vProg,
       xp: vXp,
       gth: vGth,
+      food: vFood,
       todo: vTodo,
       codes: vCodes,
       plan: vPlan,
@@ -4271,6 +4335,14 @@ var CLICK_ACTIONS = {
     }
     S.dailyTasks = S.dailyTasks || [];
     S.dailyTasks.push({ id: "dt_" + uid(), name: name, time: val("dt_time_" + d.id) });
+  },
+  foodInc: function (d) {
+    var a = acc();
+    setFoodCount(a.id, d.id, foodCount(a.id, d.id) + 1);
+  },
+  foodDec: function (d) {
+    var a = acc();
+    setFoodCount(a.id, d.id, foodCount(a.id, d.id) - 1);
   },
   gthSave: function () {
     var raw = val("gth_energy"),
@@ -4975,6 +5047,26 @@ document.addEventListener("change", function (ev) {
     }
     return;
   }
+  if (t.dataset && t.dataset.foodCnt) {
+    setFoodCount(acc().id, t.dataset.foodCnt, t.value);
+    save();
+    render();
+    return;
+  }
+  if (t.dataset && t.dataset.foodTgt) {
+    var fItem = findById(foodList(), t.dataset.foodTgt);
+    if (fItem) {
+      fItem.target = Math.max(1, Math.floor(+t.value || 10));
+      save();
+      render();
+    }
+    return;
+  }
+  if (t.id === "progUpCat") {
+    PROGUPCAT = t.value;
+    render();
+    return;
+  }
   if (t.id === "allView") {
     ALLVIEW = t.value;
     render();
@@ -5125,6 +5217,17 @@ document.addEventListener("change", function (ev) {
     }
     if (t.checked) S[store][d.ac].done[d.dailyDone] = 1;
     else delete S[store][d.ac].done[d.dailyDone];
+  } else if (d.wkCount !== undefined) {
+    var wk = weekKey(),
+      val = Math.max(0, Math.min(10, Math.floor(Number(t.value) || 0)));
+    S.weeklyDone = S.weeklyDone || {};
+    if (!S.weeklyDone[d.ac] || S.weeklyDone[d.ac].date !== wk) {
+      S.weeklyDone[d.ac] = { date: wk, done: {}, counts: {} };
+    }
+    S.weeklyDone[d.ac].counts = S.weeklyDone[d.ac].counts || {};
+    S.weeklyDone[d.ac].counts[d.wkCount] = val;
+    if (val >= 10) S.weeklyDone[d.ac].done[d.wkCount] = 1;
+    else delete S.weeklyDone[d.ac].done[d.wkCount];
   } else if (d.todo) {
     (S.todo || []).forEach(function (x) {
       if (x.id === d.todo) x.done = t.checked;
@@ -5141,12 +5244,29 @@ document.addEventListener("change", function (ev) {
     });
   } else return;
   save();
-  // Keep the overview table's sideways position across the re-render.
+  // Keep scroll positions (and focus for weekly counter) across the re-render.
   var ov = document.getElementById("ov_scroll"),
-    ovLeft = ov ? ov.scrollLeft : 0;
+    ovLeft = ov ? ov.scrollLeft : 0,
+    wkov = document.getElementById("wk_ov_scroll"),
+    wkovLeft = wkov ? wkov.scrollLeft : 0,
+    rightPane = document.querySelector(".all-main-right"),
+    rightTop = rightPane ? rightPane.scrollTop : 0,
+    winY = window.scrollY,
+    refocusWk = d.wkCount !== undefined ? { id: d.wkCount, ac: d.ac } : null;
   render();
   ov = document.getElementById("ov_scroll");
   if (ov) ov.scrollLeft = ovLeft;
+  wkov = document.getElementById("wk_ov_scroll");
+  if (wkov) wkov.scrollLeft = wkovLeft;
+  rightPane = document.querySelector(".all-main-right");
+  if (rightPane) rightPane.scrollTop = rightTop;
+  if (winY) window.scrollTo(0, winY);
+  if (refocusWk) {
+    var inp = document.querySelector(
+      'input[data-wk-count="' + refocusWk.id + '"][data-ac="' + refocusWk.ac + '"]'
+    );
+    if (inp) inp.focus({ preventScroll: true });
+  }
 });
 document.addEventListener("input", function (ev) {
   if (S.tab === "xp" && (ev.target.id === "xp_pct" || ev.target.id === "xp_exact" || ev.target.id === "xp_cur")) {
@@ -5165,6 +5285,17 @@ document.addEventListener("input", function (ev) {
       var activePct = pctInput ? Math.max(0, Math.min(100, +pctInput.value || 0)) : 0;
       if (exactInput) exactInput.value = Math.round(req * activePct / 100);
     }
+  }
+  if (ev.target.id === "progUpSearch") {
+    PROGUPQ = ev.target.value;
+    var pStart = ev.target.selectionStart;
+    render();
+    var pInput = document.getElementById("progUpSearch");
+    if (pInput) {
+      pInput.focus();
+      pInput.setSelectionRange(pStart, pStart);
+    }
+    return;
   }
   if (ev.target.id !== "zoneSearch") return;
   ZQ = ev.target.value;

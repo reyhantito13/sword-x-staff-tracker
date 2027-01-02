@@ -205,7 +205,7 @@
 }
 .all-main-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr) 400px;
   gap: 24px;
   align-items: start;
 }
@@ -243,7 +243,7 @@
   align-self: start;
   max-height: calc(100vh - 40px);
   overflow-y: auto;
-  width: 360px;
+  width: 400px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -337,12 +337,37 @@
 }
 .ov-table {
   border-collapse: collapse;
-  width: auto;
+  width: 100%;
 }
 .ov-table th,
 .ov-table td {
-  padding: 3px 8px;
-  font-size: 13px;
+  padding: 4px 5px;
+  font-size: 12px;
+}
+.ov-acc {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ov-num {
+  width: 44px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  border: 1px solid var(--ln);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.ov-num.is-done {
+  border-color: var(--ok);
+  color: var(--ok);
+  font-weight: 600;
 }
 .ov-table label {
   display: inline-flex;

@@ -161,6 +161,7 @@ function vAll() {
         });
       if (ed || view !== "full") cards += guildToolHtml(a);
       if (view === "full" && !ed) {
+        cards += guildToolHtml(a);
         cards += upCur(a, td, "");
         cards += stamHtml(td);
       }
