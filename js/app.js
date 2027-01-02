@@ -218,7 +218,9 @@ function overviewBoxHtml(weekly) {
     counts = maps.map(function (m, i) {
       return tasks.filter(function (t) {
         if (!taskAppliesToAcc(t, accounts[i].id)) return false;
-        if (weekly && t.id === "wt_visit") return (wCounts[i][t.id] || 0) >= 10 || !!m[t.id];
+        if (weekly && t.id === "wt_visit") {
+          return (wCounts[i][t.id] != null ? +wCounts[i][t.id] : (m[t.id] ? 0 : 10)) <= 0;
+        }
         return !!m[t.id];
       }).length;
     }),
@@ -251,8 +253,8 @@ function overviewBoxHtml(weekly) {
       accounts.map(function (a, i) {
         if (!taskAppliesToAcc(t, a.id)) return '<td class="mu" style="' + cell + '">—</td>';
         if (weekly && t.id === "wt_visit") {
-          var v = wCounts[i][t.id] != null ? +wCounts[i][t.id] : (maps[i][t.id] ? 10 : 0);
-          return '<td style="' + cell + '"><input type="number" class="ov-num' + (v >= 10 ? " is-done" : "") + '" min="0" max="10" inputmode="numeric" data-wk-count="' + esc(t.id) + '" data-ac="' + esc(a.id) + '" value="' + v + '" aria-label="' + esc(a.name + " - " + fullLabel) + ' (max 10)" title="' + v + '/10"></td>';
+          var v = wCounts[i][t.id] != null ? +wCounts[i][t.id] : (maps[i][t.id] ? 0 : 10);
+          return '<td style="' + cell + '"><input type="number" class="ov-num' + (v <= 0 ? " is-done" : "") + '" min="0" max="10" inputmode="numeric" data-wk-count="' + esc(t.id) + '" data-ac="' + esc(a.id) + '" value="' + v + '" aria-label="' + esc(a.name + " - " + fullLabel) + ' (max 10)" title="' + v + ' ' + TX("sisa") + '"></td>';
         }
         return '<td style="' + cell + '"><label><input type="checkbox" data-daily-done="' + esc(t.id) +
           (weekly ? '" data-wk="1' : "") +
@@ -5226,7 +5228,7 @@ document.addEventListener("change", function (ev) {
     }
     S.weeklyDone[d.ac].counts = S.weeklyDone[d.ac].counts || {};
     S.weeklyDone[d.ac].counts[d.wkCount] = val;
-    if (val >= 10) S.weeklyDone[d.ac].done[d.wkCount] = 1;
+    if (val <= 0) S.weeklyDone[d.ac].done[d.wkCount] = 1;
     else delete S.weeklyDone[d.ac].done[d.wkCount];
   } else if (d.todo) {
     (S.todo || []).forEach(function (x) {
